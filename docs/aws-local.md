@@ -164,8 +164,9 @@ Every service shares one port, so the edge works out which service each request 
 4. Anything else is S3: path-style or virtual-hosted requests, presigned URLs, and unsigned reads of
    public objects.
 
-A request for a service aws-local doesn't emulate gets an error in that protocol's shape, such as
-`aws-local doesn't emulate AWSGlue.`
+A request for a service aws-local doesn't emulate gets a 501 in that protocol's shape, such as
+`aws-local doesn't emulate AWSGlue.` A call it doesn't emulate, in a service it does, gets a 501 or a
+400, depending on the protocol, with a message that names the call.
 
 ## Outbox
 

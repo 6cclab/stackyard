@@ -28,7 +28,7 @@ func (s *Service) restHandler() http.Handler {
 			s.callREST(w, r, route)
 		})
 	}
-	return mux
+	return protocol.NotEmulated("sesv2", mux, protocol.RestJSONError)
 }
 
 func (s *Service) callREST(w http.ResponseWriter, r *http.Request, route restRoute) {

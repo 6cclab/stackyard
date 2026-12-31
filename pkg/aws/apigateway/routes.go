@@ -201,7 +201,7 @@ func (s *Service) serveControl(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	rt, labels, ok := matchRoute(r.Method, segs, query)
 	if !ok {
-		writeError(w, notFound("aws-local doesn't emulate API Gateway %s %s.", r.Method, r.URL.Path))
+		writeError(w, apiError(http.StatusNotImplemented, "NotImplementedException", "aws-local doesn't emulate API Gateway %s %s.", r.Method, r.URL.Path))
 		return
 	}
 	body, err := io.ReadAll(io.LimitReader(r.Body, 32<<20))

@@ -102,5 +102,5 @@ func (s *Service) Contacts() (*protocol.Table, http.Handler) {
 			w.Write(result)
 		})
 	}
-	return table, mux
+	return table, protocol.NotEmulated("account", mux, protocol.RestJSONError)
 }

@@ -216,5 +216,5 @@ func (s *Service) Handler() http.Handler {
 			w.Write(out)
 		})
 	}
-	return mux
+	return protocol.NotEmulated("scheduler", mux, protocol.RestJSONError)
 }
