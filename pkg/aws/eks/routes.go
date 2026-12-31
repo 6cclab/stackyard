@@ -126,5 +126,5 @@ func (s *Service) Handler() http.Handler {
 			}
 		})
 	}
-	return mux
+	return protocol.NotEmulated("eks", mux, protocol.RestJSONError)
 }

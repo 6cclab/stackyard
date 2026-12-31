@@ -54,7 +54,10 @@ func Open(stateDir string, now func() time.Time) *Service {
 	return s
 }
 
-func (s *Service) Handler() http.Handler  { return s.mux }
+func (s *Service) Handler() http.Handler {
+	unrouted := func(w http.ResponseWriter, e *protocol.Error) { protocol.WriteRestXMLError(w, namespace, e) }
+	return protocol.NotEmulated("route53", s.mux, unrouted)
+}
 func (s *Service) Table() *protocol.Table { return s.table }
 func (s *Service) Close() error {
 	s.mu.Lock()
@@ -164,7 +167,13 @@ func bind[I, O any](s *Service, name, pattern string, status int, write bool, ha
 		return handle(state, request)
 	})
 	op, _ := s.table.Op(name)
-	s.mux.Handle(pattern, op.RestXML(namespace, name+"Response", status))
+	h := op.RestXML(namespace, name+"Response", status)
+	s.mux.Handle(pattern, h)
+	if name == "ChangeResourceRecordSets" {
+		// The path ends in a slash in AWS's model, so the CLI and boto3 send
+		// one. The Go SDK doesn't.
+		s.mux.Handle(pattern+"/{$}", h)
+	}
 }
 
 func id(prefix string) string {

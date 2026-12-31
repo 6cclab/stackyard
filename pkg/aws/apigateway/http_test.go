@@ -175,3 +175,27 @@ func TestHTTPJWTLocalJWKS(t *testing.T) {
 		t.Fatal("expired JWT accepted")
 	}
 }
+
+// $context.authorizer holds a Lambda authorizer's context values directly,
+// and a JWT's claims under claims, in access logs and parameter mappings.
+func TestHTTPContextAuthorizer(t *testing.T) {
+	s := Open(t.TempDir(), Options{Now: awstest.NewClock().Now})
+	defer s.Close()
+	for _, tc := range []struct {
+		name       string
+		authorizer doc
+		expr, want string
+	}{
+		{"lambda", doc{"lambda": doc{"tenant": "acme"}}, "$context.authorizer.tenant", "acme"},
+		{"jwt", doc{"jwt": doc{"claims": doc{"sub": "ada"}, "scopes": []string{}}}, "$context.authorizer.claims.sub", "ada"},
+		{"none", nil, "$context.authorizer.tenant", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := httptest.NewRequest("GET", "/", nil)
+			inv := &httpInvocation{s: s, r: r, w: &statusWriter{ResponseWriter: httptest.NewRecorder()}, authorizer: tc.authorizer}
+			if got := inv.httpExpression(tc.expr, nil); got != tc.want {
+				t.Errorf("%s = %q, want %q", tc.expr, got, tc.want)
+			}
+		})
+	}
+}

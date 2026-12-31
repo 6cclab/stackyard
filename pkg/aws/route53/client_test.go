@@ -291,3 +291,24 @@ func TestSDKZoneSettings(t *testing.T) {
 		t.Fatalf("query logging: %+v, %v", logs, err)
 	}
 }
+
+// The CLI and boto3 end ChangeResourceRecordSets's path with a slash.
+func TestChangeRecordsWithATrailingSlash(t *testing.T) {
+	s, edge, _ := testService(t)
+	client := sdk.NewFromConfig(edge.Config())
+	zone := zoneFor(t, client, "slash.test")
+	body := `<ChangeResourceRecordSetsRequest xmlns="https://route53.amazonaws.com/doc/2013-04-01/"><ChangeBatch><Changes><Change>` +
+		`<Action>CREATE</Action><ResourceRecordSet><Name>www.slash.test</Name><Type>A</Type><TTL>60</TTL><ResourceRecords><ResourceRecord>` +
+		`<Value>192.0.2.7</Value></ResourceRecord></ResourceRecords></ResourceRecordSet></Change></Changes></ChangeBatch></ChangeResourceRecordSetsRequest>`
+	req := httptest.NewRequest("POST", "/2013-04-01"+aws.ToString(zone.HostedZone.Id)+"/rrset/", strings.NewReader(body))
+	req.Header.Set("Authorization", "AWS4-HMAC-SHA256 Credential=test/20261205/us-east-1/route53/aws4_request, SignedHeaders=host, Signature=x")
+	w := httptest.NewRecorder()
+	edge.Edge.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("change: %d %s", w.Code, w.Body)
+	}
+	answer := s.Answer(new(dns.Msg).SetQuestion("www.slash.test.", dns.TypeA))
+	if len(answer.Answer) != 1 {
+		t.Fatalf("the record wasn't created: %v", answer)
+	}
+}

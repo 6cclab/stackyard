@@ -682,7 +682,7 @@ func (inv *httpInvocation) httpContext() doc {
 		"responseLatency": inv.s.now().Sub(inv.started).Milliseconds(),
 		"integration":     doc{"status": inv.integrationStatus, "latency": inv.integrationLatency.Milliseconds()},
 		"identity":        doc{"sourceIp": clientIP(inv.r), "userAgent": inv.r.UserAgent()},
-		"authorizer":      inv.authorizer}
+		"authorizer":      authorizer}
 }
 
 func (inv *httpInvocation) writeAccess() {
