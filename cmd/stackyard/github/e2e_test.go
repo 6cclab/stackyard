@@ -230,7 +230,9 @@ func cancelOnTheRunner(t *testing.T, home, repo string) {
 		return true
 	}
 	for next() {
-		if e := seen[len(seen)-1]; e.Type == "line" && e.Step == "Wait" && strings.Contains(e.Text, "waiting") {
+		// By its text alone: the runner streams a step's first lines before it
+		// reports the step, so they may not carry its name yet.
+		if e := seen[len(seen)-1]; e.Type == "line" && e.Text == "waiting" {
 			break
 		}
 	}

@@ -50,7 +50,7 @@ To fill it with resources, apply a copy of an example. The wrapper writes its ov
 
 ```sh
 cp -R examples/gcp/terraform/storage "$SCRATCH/storage" && cd "$SCRATCH/storage"
-"$SCRATCH/gcp-local" terraform init && "$SCRATCH/gcp-local" terraform apply -auto-approve
+"$SCRATCH/stackyard" gcp terraform init && "$SCRATCH/stackyard" gcp terraform apply -auto-approve
 ```
 
 ## 4. Stop

@@ -37,8 +37,8 @@ func TestSnapshotKeepsSpannerAndBigtableRows(t *testing.T) {
 	s.start()
 	defer s.stop()
 
-	spannerAddr := fmt.Sprintf("localhost:%d", spannerPort(s.base))
-	bigtableAddr := fmt.Sprintf("localhost:%d", s.base+portIndex("bigtable"))
+	spannerAddr := fmt.Sprintf("127.0.0.1:%d", spannerPort(s.base))
+	bigtableAddr := fmt.Sprintf("127.0.0.1:%d", s.base+portIndex("bigtable"))
 	spannerOpts := []option.ClientOption{option.WithEndpoint(spannerAddr), option.WithoutAuthentication(),
 		option.WithGRPCDialOption(grpc.WithTransportCredentials(insecure.NewCredentials()))}
 	// A client per use: the stack restarts under a snapshot, and its ports may move.

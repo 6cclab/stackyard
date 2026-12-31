@@ -2038,7 +2038,7 @@ balancers: a target HTTPS proxy still serves plain HTTP.
 
 ### API Keys
 
-The gateway serves the API Keys API (v2) at `/apikeys/v2/`, where `gcp-local terraform` points
+The gateway serves the API Keys API (v2) at `/apikeys/v2/`, where `stackyard gcp terraform` points
 `apikeys_custom_endpoint`. Keys have restrictions, annotations and a key string shaped like Google's
 (`AIza` and 35 characters), which only `GetKeyString` returns. Names carry the project number, as
 Google's do. A deleted key can be undeleted and is listed with `show_deleted`; it isn't purged.
@@ -2053,7 +2053,7 @@ to the VPC network, and Cloud SQL doesn't need one to start.
 
 ### Datastream
 
-The gateway serves Datastream (v1) at `/datastream/v1/`, where `gcp-local terraform` points
+The gateway serves Datastream (v1) at `/datastream/v1/`, where `stackyard gcp terraform` points
 `datastream_custom_endpoint`: private connections (`CREATED` at once), connection profiles and
 streams. A stream is created `NOT_STARTED` (or `RUNNING` when asked) and moves between `RUNNING` and
 `PAUSED` through an update of its state. Profiles and streams must name resources that exist, and a
@@ -2063,7 +2063,7 @@ backfill jobs answer 501.
 
 ### OS Config patch deployments
 
-The gateway serves OS Config patch deployments (v1) at `/os_config/v1/`, where `gcp-local terraform`
+The gateway serves OS Config patch deployments (v1) at `/os_config/v1/`, where `stackyard gcp terraform`
 points `os_config_custom_endpoint`: create, get, list, update, delete, pause and resume. A deployment
 needs an instance filter and a schedule. Nothing is patched: deployments never run, and patch jobs
 answer 501.
@@ -2431,7 +2431,8 @@ and others) get the same answer as a 400, because they retry a 501 until their 2
 ```sh
 go test ./...                                   # everything except Docker builds and the IaC acceptance test
 STACKYARD_DOCKER_TESTS=1 go test ./...       # also real functions, services and every emulator (minutes)
-STACKYARD_IAC_TESTS=1 go test ./cmd/...      # also every Terraform example, under Terraform and OpenTofu
+STACKYARD_IAC_TESTS=1 go test -timeout 60m ./cmd/stackyard/gcp   # every Terraform example, under Terraform and OpenTofu
+STACKYARD_IAC_TESTS=1 go test -timeout 60m ./cmd/stackyard/aws   # the same for aws-local; run one at a time
 ```
 
 The IaC acceptance test applies every example under `examples/` with the real providers, checks
@@ -2439,7 +2440,7 @@ that a second plan shows no changes and that imports match, then destroys it. It
 and `tofu` on your `PATH`. Examples run side by side: gcp-local's in four lanes (a stack each,
 shared out between the installed tools), aws-local's twice as many as the machine has CPUs (at most 16) across both tools, each on its own instance
 (`STACKYARD_IAC_WORKERS` changes that). With both tools installed it takes about 6 minutes for
-each binary on a laptop, most of it the providers' own waits (the AWS provider waits 25 seconds
+each cloud on a laptop, most of it the providers' own waits (the AWS provider waits 25 seconds
 after creating an SQS queue, however fast the answer). `STACKYARD_IAC_SHARD=2/3` runs every third example from
 the second, to spread them over machines. The
 [Acceptance workflow](.github/workflows/acceptance.yml) runs it every night on the self-hosted
@@ -2448,7 +2449,7 @@ Actions tab for any other branch. It runs 8 of aws-local's examples at once ther
 nodes, and 16 at once on a shared node ran it out of CPU and memory. Set `TEST_PORT_OFFSET` to run two copies of the suite
 at once.
 
-The repo builds three binaries from one module:
+The repo builds one binary, `stackyard`, from one module:
 
 ```
 cmd/stackyard/gcp, cmd/stackyard/aws, cmd/stackyard/github   the three commands

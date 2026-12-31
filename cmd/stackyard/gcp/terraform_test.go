@@ -534,7 +534,7 @@ func portIndex(service string) int { return slices.Index(gcplocal.ServiceNames, 
 // made are the ones the client sees.
 func checkBigtable(t *testing.T, base int, _ func(string) string) {
 	ctx := context.Background()
-	conn, err := grpc.NewClient(fmt.Sprintf("localhost:%d", base+portIndex("bigtable")), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	conn, err := grpc.NewClient(fmt.Sprintf("127.0.0.1:%d", base+portIndex("bigtable")), grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -594,7 +594,7 @@ func checkBigtable(t *testing.T, base int, _ func(string) string) {
 // stopped and started again: Bigtable's rows are saved when it stops.
 func checkBigtableRows(t *testing.T, base int, _ func(string) string) {
 	ctx := context.Background()
-	conn, err := grpc.NewClient(fmt.Sprintf("localhost:%d", base+portIndex("bigtable")), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	conn, err := grpc.NewClient(fmt.Sprintf("127.0.0.1:%d", base+portIndex("bigtable")), grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1554,6 +1554,16 @@ func iacAcceptance(t *testing.T, tool string, slot int, pluginCache string, acti
 		t.Run(ex.dir, func(t *testing.T) {
 			dir := dirs[ex.dir]
 			tf, mustTF := tfIn(dir)
+			// An example that fails before its destroy leaves its resources, and
+			// the lane's next example may use the same names.
+			t.Cleanup(func() {
+				if !t.Failed() {
+					return
+				}
+				if out, err := s.runErr("reset", "--yes"); err != nil {
+					t.Logf("reset after the failure: %v\n%s", err, out)
+				}
+			})
 			out := mustTF("apply", "-auto-approve", "-input=false")
 			if !strings.Contains(out, fmt.Sprintf("Apply complete! Resources: %d added", ex.resources)) {
 				t.Fatalf("apply:\n%s", out)
