@@ -367,3 +367,34 @@ func TestCloseSavesAndStops(t *testing.T) {
 		t.Errorf("stopped %v", rt.stopped)
 	}
 }
+
+// Data the emulator couldn't load at start isn't in it, so a save would
+// remove the only copy.
+func TestDataThatDidNotLoadIsKept(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "projects", "my-project", "database", "my-project.json")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(`{"a":1}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f := newFakeEmulator(t)
+	failing := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPut {
+			http.Error(w, "not now", http.StatusInternalServerError)
+			return
+		}
+		f.srv.Config.Handler.ServeHTTP(w, r)
+	}))
+	defer failing.Close()
+	addr := strings.TrimPrefix(failing.URL, "http://")
+	s := openAt(t, dir, addr, Options{DefaultProject: "my-project", Instances: func() []Instance {
+		return []Instance{{Project: "my-project", Name: "my-project"}}
+	}})
+	s.importAll(addr)
+	s.Close()
+	if got := readFile(t, path); got != `{"a":1}` {
+		t.Fatalf("the saved data = %q, want it untouched", got)
+	}
+}

@@ -22,9 +22,10 @@ const SQLiteDriver = "sqlite"
 const DBFile = "state.db"
 
 // OpenDB opens (creating if needed) the SQLite database DBFile in dir,
-// in WAL mode with a busy timeout and foreign keys on.
+// in WAL mode with a busy timeout and foreign keys on. Directories it creates
+// are the user's alone: state holds passwords and secrets.
 func OpenDB(dir string) (*sql.DB, error) {
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, fmt.Errorf("create state dir: %w", err)
 	}
 	dsn := (&url.URL{

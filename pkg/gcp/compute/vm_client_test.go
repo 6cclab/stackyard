@@ -526,3 +526,27 @@ func TestVMImageAndRegionalDiskREST(t *testing.T) {
 		t.Fatalf("deprecated image resolved by family: %v", err)
 	}
 }
+
+// An image whose source's container image can't be read isn't created: it
+// would boot as an empty disk later.
+func TestImageInsertReportsAnUnreadableSource(t *testing.T) {
+	e := newVMClientEnv(t, VMOptions{})
+	images, err := computeapi.NewImagesRESTClient(e.ctx, e.opts...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer images.Close()
+	wait(t)(images.Insert(e.ctx, &computepb.InsertImageRequest{Project: project, ImageResource: &computepb.Image{
+		Name: proto.String("base"), SourceImage: proto.String("projects/debian-cloud/global/images/family/debian-12")}}))
+	e.svc.mu.Lock()
+	_, err = e.svc.dbs[project].Exec(`DROP TABLE compute_vm_images`)
+	e.svc.mu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = images.Insert(e.ctx, &computepb.InsertImageRequest{Project: project, ImageResource: &computepb.Image{
+		Name: proto.String("copy"), SourceImage: proto.String("global/images/base")}})
+	if err == nil {
+		t.Fatal("the image was created without its source's container image")
+	}
+}

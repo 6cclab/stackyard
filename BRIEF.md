@@ -1839,6 +1839,8 @@ Built (`pkg/gcp/firebaseauth`, the `auth` service, port base + 29):
   `accounts:batchGet`, `config.json` from the emulator config; loaded with `accounts:batchCreate`
   and a config PATCH, as `--import` does). Requests with no project use the default project, as the
   emulator's `--project`.
+  A project whose files don't load isn't saved until the next start, so a failed load can't overwrite
+  them; the Realtime Database does the same per database.
 - **Wiring**: `FIREBASE_AUTH_EMULATOR_HOST` in `stackyard gcp env`, `GCP_LOCAL_AUTH_IMAGE`, and
   `stackyard gcp pull`.
 

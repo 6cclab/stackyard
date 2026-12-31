@@ -171,11 +171,21 @@ func (s *Service) get(name, kind string, out resource) error {
 
 // Filter and orderBy are ignored. Pages follow resource name order.
 func listResources[T resource](s *Service, parent, kind string, size int32, token string, newResource func() T) ([]T, string, error) {
+	// Location "-" is every location, which gcloud lists by default.
+	inProject, everywhere := strings.CutSuffix(parent, "/locations/-")
+	if everywhere {
+		parent = inProject + "/locations/global"
+	}
 	project, col, err := s.collection(parent, kind)
 	if err != nil {
 		return nil, "", err
 	}
-	if size < 0 || (token != "" && !strings.HasPrefix(token, col+"/")) {
+	prefix, match := col+"/", col
+	if everywhere {
+		prefix = "projects/" + project + "/locations/"
+		match = prefix + "%/" + kind
+	}
+	if size < 0 || (token != "" && !strings.HasPrefix(token, prefix)) {
 		return nil, "", status.Error(codes.InvalidArgument, "Specify a nonnegative page size and a page token from this list.")
 	}
 	if size == 0 {
@@ -193,7 +203,7 @@ func listResources[T resource](s *Service, parent, kind string, size int32, toke
 			return nil, "", err
 		}
 	}
-	rows, err := db.Query(`SELECT spec FROM certmanager_resources WHERE collection = ? AND name > ? ORDER BY name LIMIT ?`, col, token, size+1)
+	rows, err := db.Query(`SELECT spec FROM certmanager_resources WHERE collection LIKE ? AND name > ? ORDER BY name LIMIT ?`, match, token, size+1)
 	if err != nil {
 		return nil, "", err
 	}

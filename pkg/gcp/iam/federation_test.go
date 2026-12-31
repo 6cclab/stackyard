@@ -158,6 +158,9 @@ func TestWorkloadIdentityPoolsAndProviders(t *testing.T) {
 	}
 	e.rest(t, "DELETE", poolsPath+"/ci-pool", "")
 	e.now = e.now.Add(31 * 24 * time.Hour)
+	if code, _ := e.rest(t, "PUT", poolsPath+"/ci-pool", ""); code != 501 {
+		t.Errorf("a method that isn't served: %d, want 501", code)
+	}
 	if code, _ := e.rest(t, "GET", poolsPath+"/ci-pool", ""); code != 404 {
 		t.Errorf("a pool deleted 31 days ago: %d", code)
 	}

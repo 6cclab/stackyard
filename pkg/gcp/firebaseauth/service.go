@@ -83,6 +83,9 @@ type Service struct {
 
 	saveMu sync.Mutex        // one save at a time
 	saved  map[string][]byte // file path -> what was last written to it
+	// noSave are the projects whose files the emulator couldn't load. They
+	// aren't saved: that would write over the only copy of their accounts.
+	noSave map[string]bool
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -110,7 +113,7 @@ func Open(stateDir string, opts Options) (*Service, error) {
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &Service{
 		opts: opts, stateDir: stateDir, stateKey: local.StateKey(stateDir), client: &http.Client{Timeout: time.Minute},
-		ready: make(chan struct{}), seen: map[string]bool{}, dirty: map[string]time.Time{}, saved: map[string][]byte{},
+		ready: make(chan struct{}), seen: map[string]bool{}, dirty: map[string]time.Time{}, saved: map[string][]byte{}, noSave: map[string]bool{},
 		ctx: ctx, cancel: cancel,
 	}
 	if opts.Runtime != nil {
@@ -320,6 +323,9 @@ func (s *Service) saveAll(addr string, projects []string) {
 	s.saveMu.Lock()
 	defer s.saveMu.Unlock()
 	for _, p := range projects {
+		if s.noSave[p] {
+			continue
+		}
 		if err := s.save(addr, p); err != nil {
 			log.Printf("auth: save %s: %v", p, err)
 			s.touch(p, true)
@@ -348,7 +354,8 @@ func (s *Service) loadAll(addr string) {
 				_, err = s.call(addr, f.method, f.path, data)
 			}
 			if err != nil {
-				log.Printf("auth: load %s: %v", path, err)
+				log.Printf("auth: couldn't load %s: %v. gcp-local won't save %s's accounts or config until it restarts, so changes made now are lost. Fix or delete that file, then restart gcp-local.", path, err, p)
+				s.noSave[p] = true
 				continue
 			}
 			s.saved[path] = bytes.TrimSpace(data)
@@ -448,6 +455,7 @@ func (s *Service) Handler() http.Handler {
 			pr.SetURL(&url.URL{Scheme: "http", Host: pr.In.Context().Value(addrKey{}).(string)})
 			pr.Out.Host = pr.In.Host
 		},
+		ModifyResponse: gcplocal.UnroutedIsNotEmulated,
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
 			writeError(w, http.StatusBadGateway, "The Firebase Auth emulator didn't answer: "+err.Error())
 		},

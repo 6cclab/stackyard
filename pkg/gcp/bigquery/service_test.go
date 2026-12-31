@@ -89,6 +89,9 @@ func (f *fakeEmulator) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch {
+	case parts[0] == "notAMethod":
+		w.WriteHeader(http.StatusInternalServerError)
+		reply(map[string]any{"error": map[string]any{"code": 500, "message": "unexpected request path: " + r.URL.Path}})
 	case len(parts) == 3 && parts[2] == "routines":
 		w.WriteHeader(http.StatusInternalServerError)
 		reply(map[string]any{"error": map[string]any{"code": 500, "message": "unsupported bigquery.routines.list"}})
@@ -563,7 +566,7 @@ func TestPathsAndUploads(t *testing.T) {
 	if code, out := f.do("GET", "/bigquery/v2/projects/shop-one/datasets/d/routines", ""); code != http.StatusNotFound {
 		t.Errorf("routines: %d %v", code, out)
 	}
-	if code, _ := f.do("GET", "/other", ""); code != http.StatusNotFound {
+	if code, _ := f.do("GET", "/other", ""); code != http.StatusNotImplemented {
 		t.Errorf("outside /projects: %d", code)
 	}
 	if code, _ := f.do("GET", "/projects/Not_A_Project/datasets", ""); code != http.StatusBadRequest {
@@ -815,5 +818,14 @@ func TestAppendRows(t *testing.T) {
 	}
 	if n := len(em.rows["logs/stderr"]); n != 3 {
 		t.Errorf("%d rows, want 3", n)
+	}
+}
+
+// The emulator answers a path it doesn't know with a 500, which clients retry.
+func TestUnknownPathIsNotEmulated(t *testing.T) {
+	f := newFixture(t)
+	code, body := f.do("GET", "/bigquery/v2/projects/my-project/notAMethod", "")
+	if code != http.StatusNotImplemented || !strings.Contains(toJSON(body), "GET /bigquery/v2/projects/my-project/notAMethod") {
+		t.Fatalf("got %d %s, want a 501 naming the method and path", code, toJSON(body))
 	}
 }

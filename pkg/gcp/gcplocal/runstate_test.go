@@ -32,10 +32,40 @@ func TestGcloudOverrides(t *testing.T) {
 		"CLOUDSDK_API_ENDPOINT_OVERRIDES_BIGTABLEADMIN=http://localhost:9020/",
 		"CLOUDSDK_API_ENDPOINT_OVERRIDES_CLOUDRESOURCEMANAGER=http://localhost:9000/resource_manager/",
 		"CLOUDSDK_API_ENDPOINT_OVERRIDES_SERVICEUSAGE=http://localhost:9000/service_usage/",
+		"CLOUDSDK_API_ENDPOINT_OVERRIDES_STORAGEINSIGHTS=http://localhost:9001/",
+		"CLOUDSDK_API_ENDPOINT_OVERRIDES_IAMCREDENTIALS=http://localhost:9000/iam_credentials/",
+		"CLOUDSDK_API_ENDPOINT_OVERRIDES_IAP=http://localhost:9000/iap/",
+		"CLOUDSDK_API_ENDPOINT_OVERRIDES_CLOUDIDENTITY=http://localhost:9000/cloud_identity/",
+		"CLOUDSDK_API_ENDPOINT_OVERRIDES_CLOUDBILLING=http://localhost:9000/cloud_billing/",
+		"CLOUDSDK_API_ENDPOINT_OVERRIDES_CERTIFICATEMANAGER=http://localhost:9000/certificate_manager/",
+		"CLOUDSDK_API_ENDPOINT_OVERRIDES_VPCACCESS=http://localhost:9000/vpc_access/",
+		"CLOUDSDK_API_ENDPOINT_OVERRIDES_NETWORKCONNECTIVITY=http://localhost:9000/network_connectivity/",
+		"CLOUDSDK_API_ENDPOINT_OVERRIDES_OSCONFIG=http://localhost:9000/os_config/",
+		"CLOUDSDK_API_ENDPOINT_OVERRIDES_DATASTREAM=http://localhost:9000/datastream/",
+		"CLOUDSDK_API_ENDPOINT_OVERRIDES_MEMORYSTORE=http://localhost:9000/memorystore/",
+		"CLOUDSDK_API_ENDPOINT_OVERRIDES_APIKEYS=http://localhost:9000/apikeys/",
+		"CLOUDSDK_API_ENDPOINT_OVERRIDES_FIREBASE=http://localhost:9000/firebase/",
+		"CLOUDSDK_API_ENDPOINT_OVERRIDES_FIREBASERULES=http://localhost:9000/firebaserules/",
+		"CLOUDSDK_API_ENDPOINT_OVERRIDES_RUNTIMECONFIG=http://localhost:9000/runtimeconfig/",
 		"CLOUDSDK_REGIONAL_ENDPOINT_MODE=regional-preferred",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("got:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// Every service gcloud can reach has an override, or gcloud calls Google Cloud.
+func TestEveryServiceHasAGcloudOverride(t *testing.T) {
+	covered := map[string]bool{
+		"database": true, // gcloud has no Realtime Database commands
+	}
+	for _, a := range gcloudAPIs {
+		covered[a.service] = true
+	}
+	for _, s := range ServiceNames {
+		if !covered[s] {
+			t.Errorf("%s has no entry in gcloudAPIs", s)
+		}
 	}
 }
 

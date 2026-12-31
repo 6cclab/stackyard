@@ -369,7 +369,7 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	path := strings.TrimPrefix(r.URL.Path, prefix)
 	rt, ok := parseRoute(path)
 	if !ok {
-		writeError(w, notFound("gcp-local doesn't emulate %s %s.", r.Method, r.URL.Path))
+		writeError(w, notEmulated(r))
 		return
 	}
 	base := "http://" + r.Host
@@ -514,9 +514,10 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	if res.status == http.StatusInternalServerError && bytes.Contains(res.body, []byte(`"unsupported bigquery.`)) {
+	if res.status == http.StatusInternalServerError &&
+		(bytes.Contains(res.body, []byte(`"unsupported bigquery.`)) || bytes.Contains(res.body, []byte(`"unexpected request path: `))) {
 		// The emulator lacks the method and the proxy has no implementation.
-		writeError(w, &apiError{http.StatusNotImplemented, "notImplemented", fmt.Sprintf("gcp-local doesn't emulate %s %s.", r.Method, r.URL.Path)})
+		writeError(w, notEmulated(r))
 		return
 	}
 	if r.Method == http.MethodDelete && res.status == http.StatusOK && len(bytes.TrimSpace(res.body)) == 0 {
@@ -790,6 +791,10 @@ type apiError struct {
 }
 
 func (e *apiError) Error() string { return e.Message }
+
+func notEmulated(r *http.Request) error {
+	return &apiError{http.StatusNotImplemented, "notImplemented", fmt.Sprintf("gcp-local doesn't emulate %s %s.", r.Method, r.URL.Path)}
+}
 
 func notFound(format string, args ...any) error {
 	return &apiError{http.StatusNotFound, "notFound", fmt.Sprintf(format, args...)}

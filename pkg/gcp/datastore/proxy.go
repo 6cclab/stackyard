@@ -63,7 +63,7 @@ func (s *Service) Handler() (http.Handler, error) {
 				return err
 			}
 			gcplocal.GRPCTrailersOnly(res)
-			return nil
+			return gcplocal.UnroutedIsNotEmulated(res)
 		},
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
 			if _, ok := status.FromError(err); !ok {

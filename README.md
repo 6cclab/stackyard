@@ -239,14 +239,22 @@ other than gcp-local's address, such as a stale port from an earlier run.
 
 ### gcloud
 
-`eval "$(stackyard gcp env)"` also points gcloud at gcp-local: an endpoint for each API it serves,
-the default project, and a placeholder access token, so gcloud never sends your own credentials.
+`eval "$(stackyard gcp env)"` also points gcloud at gcp-local: an endpoint for each API it serves
+except the two below, the default project, and a placeholder access token, so gcloud never sends your
+own credentials. `eval "$(stackyard gcp env --unset)"` puts gcloud back.
+
 Checked with gcloud 594, a create or list command or two in each group: `gcloud storage`, `pubsub`,
 `secrets`, `iam`, `kms`, `tasks`, `scheduler`, `logging`, `monitoring`, `dns`, `redis`, `sql`,
-`spanner`, `bigtable`, `firestore`, `artifacts`, `eventarc`, `workflows`, `alloydb`, `compute`, `projects`
-and `services`. Cloud Run functions need `--v2` (`gcloud functions list --v2`).
-`gcloud run` doesn't work: it uses Cloud Run's older v1 API, and gcp-local serves v2.
-`eval "$(stackyard gcp env --unset)"` puts gcloud back.
+`spanner`, `bigtable`, `firestore`, `artifacts`, `eventarc`, `workflows`, `alloydb`, `compute`, `projects`,
+`services`, `dataproc`, `billing accounts`, `certificate-manager`, `datastream`, `memorystore`,
+`network-connectivity`, and `run` for services. Cloud Run functions need `--v2`
+(`gcloud functions list --v2`). `gcloud run jobs` answers 501: it uses Cloud Run's older v1 API, and
+gcp-local serves jobs on v2.
+
+gcloud has no endpoint setting for Billing Budgets or Service Networking, so these commands still call
+Google Cloud, with the placeholder token: `gcloud billing budgets`, `gcloud services vpc-peerings` and
+`gcloud services peered-dns-domains`. For budgets and peering connections, use Terraform or the REST
+API.
 
 ## Cloud Billing
 
@@ -973,7 +981,7 @@ while gcp-local was stopped are skipped, as Google skips them. To run a job now,
 
 ## Cloud Run jobs
 
-Running a job (`gcloud run jobs execute`, or `POST .../jobs/JOB:run` on port 9006) starts an
+Running a job (`POST /v2/projects/PROJECT/locations/REGION/jobs/JOB:run` on port 9006) starts an
 execution: each task runs the job's image in Docker until it exits, with `CLOUD_RUN_TASK_INDEX`,
 `CLOUD_RUN_TASK_COUNT` and the rest of Cloud Run's variables, the job's environment and secrets.
 Tasks run with the job's parallelism; a task that exits non-zero or outlives its timeout is retried

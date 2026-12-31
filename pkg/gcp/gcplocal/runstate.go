@@ -46,7 +46,9 @@ var emulatorHostEnv = map[string]string{
 // gcloudAPIs maps gcloud's api_endpoint_overrides properties to the service
 // that serves the API and the path gcloud expects under the service's URL
 // (the API's base URL in gcloud's generated clients: the host for most, a
-// versioned path for storage, compute and dns).
+// versioned path for storage, compute, dns and bigquery). An API gcp-local
+// serves that's missing here sends gcloud to Google Cloud. Service Networking
+// and Billing Budgets are missing because gcloud has no property for them.
 var gcloudAPIs = []struct{ property, service, path string }{
 	{"storage", "storage", "/storage/v1/"},
 	{"run", "run", "/"},
@@ -75,6 +77,26 @@ var gcloudAPIs = []struct{ property, service, path string }{
 	{"bigtableadmin", "bigtable", "/"},
 	{"cloudresourcemanager", "gateway", "/resource_manager/"},
 	{"serviceusage", "gateway", "/service_usage/"},
+	{"dataproc", "dataproc", "/"},
+	{"aiplatform", "vertexai", "/"},
+	{"bigquery", "bigquery", "/bigquery/v2/"},
+	{"datastore", "datastore", "/"},
+	{"storageinsights", "storage", "/"},
+	{"iamcredentials", "gateway", "/iam_credentials/"},
+	{"iap", "gateway", "/iap/"},
+	{"cloudidentity", "gateway", "/cloud_identity/"},
+	{"cloudbilling", "gateway", "/cloud_billing/"},
+	{"certificatemanager", "gateway", "/certificate_manager/"},
+	{"vpcaccess", "gateway", "/vpc_access/"},
+	{"networkconnectivity", "gateway", "/network_connectivity/"},
+	{"osconfig", "gateway", "/os_config/"},
+	{"datastream", "gateway", "/datastream/"},
+	{"memorystore", "gateway", "/memorystore/"},
+	{"apikeys", "gateway", "/apikeys/"},
+	{"firebase", "gateway", "/firebase/"},
+	{"firebaserules", "gateway", "/firebaserules/"},
+	{"runtimeconfig", "gateway", "/runtimeconfig/"},
+	{"identitytoolkit", "auth", "/identitytoolkit.googleapis.com/"},
 }
 
 // GcloudOverrides are the variables that send gcloud's calls to the running
