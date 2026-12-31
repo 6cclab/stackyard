@@ -2,7 +2,7 @@
 paths:
   - "examples/**"
   - "pkg/iac/**"
-  - "cmd/*/terraform*.go"
+  - "cmd/stackyard/*/terraform*.go"
   - ".github/workflows/acceptance.yml"
 ---
 # IaC acceptance
@@ -29,6 +29,6 @@ The bar, per example, under both Terraform and OpenTofu, with the real Google an
   over separate policy resources in examples where the provider allows it (PR #99, messaging example).
 - **CI.** `.github/workflows/acceptance.yml`: nightly on main, on demand
   (`gh workflow run acceptance.yml --ref <branch>`), and on pull requests that change examples,
-  `cmd/*/terraform*.go`, `pkg/iac` or the workflow. Self-hosted runners (label `6cclab`), Linux:
+  `cmd/stackyard/*/terraform*.go`, `pkg/iac` or the workflow. Self-hosted runners (label `6cclab`), Linux:
   `<account>.localhost` needs an `/etc/hosts` line there. Hand a failed run to the
   `acceptance-triage` agent rather than reading its log here.

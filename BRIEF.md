@@ -182,7 +182,7 @@ rest with the retry backoff. BigQuery through `pkg/gcp/bigquery/insert.go` (`Tab
 into an existing table, never creating or widening it): `data`, `write_metadata`, `use_table_schema`,
 `use_topic_schema` (Avro and proto), `drop_unknown_fields` (top level). Cloud Storage: batches by
 `max_duration`, `max_bytes` and `max_messages` on the service clock, kept in memory and flushed on stop;
-text or Avro. Phase 39 builds on these export and delivery paths. Topic and subscription IAM was
+text or Avro. Phase 41 builds on these export and delivery paths. Topic and subscription IAM was
 added in Phase 3. Topic retention, `retain_acked_messages`, seek and snapshots arrived in Phase 25.
 
 ### Phase 3: Secret Manager + IAM
@@ -211,7 +211,7 @@ Built:
 Phase 3 left out custom roles, service account undelete, key upload, signBlob and signJwt, workload
 identity, regional secrets, secret rotation, filters on list calls, secret expiry and
 `version_destroy_ttl`, and returned project IDs in secret names. Custom roles came with Phase 31;
-the rest is in Phase 39.
+the rest is in Phase 43.
 
 The Terraform provider waits on its own after creating a service account (10s), a key (10s) and each
 IAM member (3s; 6s for project members), so the IAM example takes about 30s to apply even though
@@ -251,7 +251,7 @@ Built:
   Read-only; reload to refresh. Replaced by the console (Phase 23).
 - **Docs**: README, and a README per Terraform example.
 
-Phase 44 describes the current function runtime limits, invocation and event delivery. Builds
+Phase 48 describes the current function runtime limits, invocation and event delivery. Builds
 from source repositories remain unsupported. On arm64, the builder and function images run
 under amd64 emulation.
 
@@ -280,7 +280,7 @@ Built:
   function's write.
 - **Fixed along the way**: Pub/Sub accepts messages with attributes and no data.
 
-Phase 43 adds Eventarc object name path filters and metadata-update notifications for object ACL changes.
+Phase 45 adds Eventarc object name path filters and metadata-update notifications for object ACL changes.
 
 Fixed along the way: Cloud Storage now accepts the open-ended `Content-Range: bytes N-*/*` the
 Node.js client sends for single-request uploads, and `STORAGE_EMULATOR_HOST` is printed as a URL
@@ -673,7 +673,7 @@ Built:
 - **Restarts**: executions stopped by gcp-local, cleanly or not, are marked failed.
 - **IaC**: `examples/gcp/terraform/runjob` (Docker): two tasks reading a secret, retries, timeout, IAM.
 
-Phase 44 describes task sidecars and volumes and how both execution tokens work. GPUs remain
+Phase 48 describes task sidecars and volumes and how both execution tokens work. GPUs remain
 unsupported. Use Cloud Scheduler to run a job at a scheduled time.
 
 ### Phase 15: Eventarc triggers
@@ -699,7 +699,7 @@ Built:
 Not emulated: other event types (audit logs and third-party providers), filter operators on Pub/Sub
 triggers, channels, Workflows, GKE and function destinations, and the network attachment of HTTP
 endpoints. `match-path-pattern` works on Firestore's `document` (Phase 27) and Storage's `name`
-(Phase 43).
+(Phase 45).
 
 Built later: Admin Activity audit logs from local REST and unary gRPC methods in the IAM permission
 map, matched by `serviceName`, `methodName`, and `resourceName` (including path patterns). Channels and
@@ -739,7 +739,7 @@ Built:
 - **IaC**: `examples/gcp/terraform/logging`: sinks to Pub/Sub, Cloud Storage and a log bucket with the
   IAM their writers need, a view, an exclusion, `_Default` retention, a log-based metric.
 
-Phase 43 extends Logging to hierarchy scopes, cross-project routing, copy operations, bucket
+Phase 46 extends Logging to hierarchy scopes, cross-project routing, copy operations, bucket
 undelete, CMEK validation and analytics. Cloud Monitoring reads the log-based metric values.
 
 ### Phase 17: Cloud Monitoring
@@ -957,7 +957,7 @@ PROTO and ENUM columns, and a partitioned DML longer than the delay (saved half 
 the next save).
 
 Instance configs, moves, list filters, IAM policy storage over gRPC and REST, and backups
-and restores were added in Phase 48. Phase 47 added optional IAM enforcement. Instance
+and restores were added in Phase 49. Phase 47 added optional IAM enforcement. Instance
 partitions, autoscaling and CMEK remain outside the emulator.
 
 ### Phase 22: Cloud Bigtable and Datastore
@@ -1014,7 +1014,7 @@ Built (Datastore, port 9021):
   Firestore service already answers. A Docker test runs Google's Go Datastore client (put, get,
   queries, aggregation, a transaction, an insert that fails, a restart) against the real emulator.
 
-Phase 48 added backups, snapshots, authorized views, resource IAM policies and change streams.
+Phase 49 added backups, snapshots, authorized views, resource IAM policies and change streams.
 Logical and materialized views, schema bundles and row key schemas are stored definitions.
 Memory layers, hot tablets, CMEK, placement and replication between clusters, real node counts,
 autoscaling and `ignore_warnings` remain outside the emulator. The Firestore and Datastore
@@ -1128,7 +1128,7 @@ Built:
   CSV from Cloud Storage and reads a log entry back from the sink's table, with Google's Go client.
   Python and Node.js clients were checked by hand (queries, loads from a local file, access lists).
 
-Phase 49 adds cross-project reads, row access policies, Storage Read and Write, and the Data
+Phase 50 adds cross-project reads, row access policies, Storage Read and Write, and the Data
 Transfer, Reservation and Connection APIs. Opt-in BigQuery IAM enforcement is covered in
 Phase 47. `protoPayload` remains unsupported in log sink tables. Node.js uploads need a
 placeholder token. A crash while a sink's table is being made again loses its rows.
@@ -1156,7 +1156,7 @@ Built:
 - **IaC**: `examples/gcp/terraform/pubsub-schema`: two schemas, two topics that use them and a subscription,
   with an acceptance check.
 
-Phase 39 adds acknowledgments and deadline confirmations on streaming pull. The unary
+Phase 41 adds acknowledgments and deadline confirmations on streaming pull. The unary
 `ErrorInfo` reason (`EXACTLY_ONCE_ACKID_FAILURE`), the wording of schema error details and the
 7-day cap on `UpdateSnapshot` are emulator choices.
 
@@ -1182,7 +1182,7 @@ Built:
 - **Customer-supplied keys (CSEK)**: the key's hash is recorded, and required on reads and on copy sources.
 - **IaC**: `examples/gcp/terraform/storage-protect`, with acceptance checks through the Go client.
 
-Phase 43 adds at-rest encryption, KMS location checks, bucket recovery and bulk restore.
+Phase 45 adds at-rest encryption, KMS location checks, bucket recovery and bulk restore.
 
 ### Phase 27: Firestore triggers through Eventarc
 - **Eventarc triggers on Firestore documents**, retries and update masks, with event routing moved into
@@ -1352,7 +1352,7 @@ applies, plans, imports and destroys all three resources.
 
 Not emulated: VPC
 Service Controls and organization policy constraints (`actAs`, the dead-letter identity, Workflows
-connectors' identity and the other services are Phase 43). Roles:
+connectors' identity and the other services are Phase 47). Roles:
 `pkg/gcp/iamcheck/roles.json`, generated by `pkg/gcp/iamcheck/genroles` from
 cloud.google.com/iam/docs/roles-permissions/{storage,secretmanager,cloudkms,cloudtasks,iam,pubsub,resourcemanager},
 kept to those services' permissions. The hand-written table it replaced had 20 roles wrong (comparison

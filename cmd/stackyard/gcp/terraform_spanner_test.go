@@ -28,7 +28,7 @@ func checkSpannerRows(t *testing.T, base int, output func(string) string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute) // a backstop
 	defer cancel()
 	c, err := spanner.NewClient(ctx, output("database"),
-		option.WithEndpoint(fmt.Sprintf("localhost:%d", spannerPort(base))), option.WithoutAuthentication(),
+		option.WithEndpoint(fmt.Sprintf("127.0.0.1:%d", spannerPort(base))), option.WithoutAuthentication(),
 		option.WithGRPCDialOption(grpc.WithTransportCredentials(insecure.NewCredentials())))
 	if err != nil {
 		t.Fatal(err)
@@ -63,7 +63,7 @@ func checkSpannerRows(t *testing.T, base int, output func(string) string) {
 func checkSpanner(t *testing.T, base int, output func(string) string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute) // a backstop: the client retries an unavailable service
 	defer cancel()
-	addr := fmt.Sprintf("localhost:%d", spannerPort(base))
+	addr := fmt.Sprintf("127.0.0.1:%d", spannerPort(base))
 	c, err := spanner.NewClient(ctx, output("database"),
 		option.WithEndpoint(addr), option.WithoutAuthentication(),
 		option.WithGRPCDialOption(grpc.WithTransportCredentials(insecure.NewCredentials())))

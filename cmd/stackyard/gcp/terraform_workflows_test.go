@@ -24,7 +24,9 @@ import (
 // Pub/Sub connector.
 func checkWorkflows(t *testing.T, base int, output func(name string) string) {
 	ctx := context.Background()
-	conn, err := grpc.NewClient(fmt.Sprintf("localhost:%d", base+portIndex("workflows")), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	// 127.0.0.1, here and in the other gRPC checks: gRPC asks DNS about the name
+	// localhost, and waits 30 s when the DNS server doesn't answer.
+	conn, err := grpc.NewClient(fmt.Sprintf("127.0.0.1:%d", base+portIndex("workflows")), grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		t.Fatal(err)
 	}

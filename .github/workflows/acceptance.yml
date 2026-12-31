@@ -29,7 +29,7 @@ on:
   pull_request:
     paths:
       - "examples/**"
-      - "cmd/*/terraform*.go"
+      - "cmd/stackyard/*/terraform*.go"
       - "pkg/iac/**"
       - ".github/workflows/acceptance.yml"
 

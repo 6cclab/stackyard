@@ -56,6 +56,7 @@ func TestSystemsManagerDocker(t *testing.T) {
 	session := mustSSM(e.ssm.StartSession(ctx, &ssm.StartSessionInput{Target: &id}))(t)
 	client := connectSession(t, ctx, aws.ToString(session.StreamUrl), aws.ToString(session.TokenValue))
 	client.handshake("Standard_Stream")
+	client.readUntil("# ") // typed before the prompt, the reply shares the prompt's line
 	client.input(1, "echo hi\n")
 	client.readUntil("\nhi\n")
 	client.input(1, "export SSM_RESUME_TEST=still-running; echo ready-to-resume\n")

@@ -26,7 +26,7 @@ import (
 func checkPubSubSchema(t *testing.T, base int, _ func(string) string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute) // backstop
 	defer cancel()
-	conn, err := grpc.NewClient(fmt.Sprintf("localhost:%d", base+portIndex("pubsub")), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	conn, err := grpc.NewClient(fmt.Sprintf("127.0.0.1:%d", base+portIndex("pubsub")), grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func checkPubSubSchema(t *testing.T, base int, _ func(string) string) {
 func checkPubSubCrossProject(t *testing.T, base int, output func(string) string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute) // backstop
 	defer cancel()
-	conn, err := grpc.NewClient(fmt.Sprintf("localhost:%d", base+portIndex("pubsub")), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	conn, err := grpc.NewClient(fmt.Sprintf("127.0.0.1:%d", base+portIndex("pubsub")), grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		t.Fatal(err)
 	}

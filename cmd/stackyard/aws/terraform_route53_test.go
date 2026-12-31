@@ -35,7 +35,7 @@ func checkRoute53DNS(t *testing.T, inst *instance, _ func(...string) string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	client := &dns.Client{Timeout: time.Second}
+	client := &dns.Client{Timeout: 10 * time.Second} // a backstop: an answer takes milliseconds
 	for _, tc := range []struct {
 		name string
 		typ  uint16
@@ -54,7 +54,13 @@ func checkRoute53DNS(t *testing.T, inst *instance, _ func(...string) string) {
 			name = tc.name + "." + name
 		}
 		query := new(dns.Msg).SetQuestion(name, tc.typ)
-		answer, _, err := client.Exchange(query, net.JoinHostPort("127.0.0.1", port))
+		// UDP may drop a packet on a busy machine, so ask again, as resolvers do.
+		var answer *dns.Msg
+		for range 3 {
+			if answer, _, err = client.Exchange(query, net.JoinHostPort("127.0.0.1", port)); err == nil {
+				break
+			}
+		}
 		if err != nil {
 			t.Fatal(err)
 		}

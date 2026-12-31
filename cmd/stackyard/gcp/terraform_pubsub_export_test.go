@@ -26,7 +26,7 @@ import (
 func checkPubSubExport(t *testing.T, base int, _ func(string) string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute) // a backstop
 	defer cancel()
-	conn, err := grpc.NewClient(fmt.Sprintf("localhost:%d", base+portIndex("pubsub")), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	conn, err := grpc.NewClient(fmt.Sprintf("127.0.0.1:%d", base+portIndex("pubsub")), grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		t.Fatal(err)
 	}
