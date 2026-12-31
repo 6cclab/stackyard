@@ -63,7 +63,7 @@ func TestStopRemovesWhatAKilledStackLeft(t *testing.T) {
 		t.Errorf("stop:\n%s\nwant it to say %q", stop.String(), want)
 	}
 	got, _ := os.ReadFile(removed)
-	if strings.TrimSpace(string(got)) != "-f id1 id2" {
-		t.Errorf("docker rm got %q, want -f id1 id2", got)
+	if strings.TrimSpace(string(got)) != "-fv id1 id2" {
+		t.Errorf("docker rm got %q, want -fv id1 id2", got)
 	}
 }

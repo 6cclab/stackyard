@@ -103,7 +103,7 @@ Each service shares a persistent state directory (`~/.gcp-local/projects/<projec
   (`gcp-local-fn/<state key>/<project>/<region>/<function>`), and the last build's log is under
   `projects/<p>/functions/`. Containers are started on the first call and removed on stop
 - **Persistence**: Every change is written through to SQLite, so nothing is lost on a crash or
-  restart; `stackyard gcp reset` clears all, function images included
+  restart; `stackyard gcp reset` clears all, function images and their build caches included
 
 ## Auth Model
 No real GCP credentials needed. A local config file (`~/.gcp-local/config.json`) defines projects and endpoints. All endpoints bypass auth checks — purely for development/testing.

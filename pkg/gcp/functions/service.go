@@ -670,7 +670,7 @@ func (s *Service) delete(n functionName, rec *record, op *longrunningpb.Operatio
 		s.pool.Stop(ctx, n.String())
 	}
 	if s.opts.Runtime != nil && rec.image != "" {
-		s.opts.Runtime.RemoveImage(ctx, rec.image)
+		s.opts.Runtime.RemoveImages(ctx, imageName(s.stateKey, n, "")) // every build's image, and the cache
 	}
 	s.removeTrigger(rec.trigger)
 	s.mu.Lock()
