@@ -19,12 +19,22 @@ import (
 
 const servicesV1 = "/apis/serving.knative.dev/v1/namespaces/"
 
+// v1NotEmulated answers the parts of the v1 API that aren't served: jobs,
+// executions, revisions.
+func v1NotEmulated(w http.ResponseWriter, r *http.Request) {
+	domainError(w, http.StatusNotImplemented, "NotImplemented", "gcp-local doesn't emulate "+r.Method+" "+r.URL.Path+".")
+}
+
 func (s *Service) serveV1(w http.ResponseWriter, r *http.Request) {
 	namespace, suffix, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, servicesV1), "/")
 	resource, id, _ := strings.Cut(suffix, "/")
 	project, ok := gcplocal.ResolveProject(s.stateDir, namespace)
-	if !ok || resource != "services" {
+	if !ok {
 		http.NotFound(w, r)
+		return
+	}
+	if resource != "services" {
+		v1NotEmulated(w, r)
 		return
 	}
 	ctx := r.Context()

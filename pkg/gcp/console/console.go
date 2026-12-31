@@ -200,9 +200,10 @@ func (c *Console) proxy(w http.ResponseWriter, r *http.Request, service string) 
 		console.WriteError(w, http.StatusNotFound, service+" isn't running.")
 		return
 	}
-	if service == "database" {
+	if service == "database" || service == "firestore" {
 		// The console reads and edits any data, as the emulator's owner does:
-		// the database's security rules apply to its clients.
+		// security rules apply to the databases' own clients. Firestore's
+		// emulator also lists collections only for the owner.
 		r.Header.Set("Authorization", "Bearer owner")
 	}
 	c.proxies.Serve(w, r, apiPrefix+"proxy/"+service, base)

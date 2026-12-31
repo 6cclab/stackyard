@@ -92,6 +92,10 @@ test("imports a JSON file into a collection and downloads it back", async ({ pag
   await page.getByRole("dialog", { name: `Import documents into ${collection}` }).getByRole("button", { name: "Import 2 documents" }).click();
   await expect(notice(page, `Imported 2 documents into ${collection}.`)).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: "1041" })).toContainText('"city":"Lisbon"');
+  // The database's root lists the collection.
+  await page.goto(url("/projects/my-project/firestore/documents"));
+  await page.getByText(collection, { exact: true }).first().click();
+  await expect(page.getByRole("row").filter({ hasText: "1041" })).toContainText('"city":"Lisbon"');
   const doc = await gcp(page, "firestore", `/v1/projects/my-project/databases/(default)/documents/${collection}/1042`);
   expect(doc.fields.total).toEqual({ integerValue: "3" });
   const download = page.waitForEvent("download");

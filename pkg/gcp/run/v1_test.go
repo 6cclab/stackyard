@@ -81,3 +81,22 @@ func TestV1FailedReadyHasAReason(t *testing.T) {
 		t.Fatalf("a ready service has a reason: %+v", got)
 	}
 }
+
+// gcp-local serves v1 services only. gcloud run jobs calls the v1 jobs API,
+// and has to hear that it isn't emulated, not that a service is missing.
+func TestV1JobsAreNotEmulated(t *testing.T) {
+	e := newEnv(t)
+	for _, path := range []string{
+		"/apis/run.googleapis.com/v1/namespaces/my-project/jobs",
+		"/apis/serving.knative.dev/v1/namespaces/my-project/revisions",
+	} {
+		res, err := http.Get(e.srv.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != http.StatusNotImplemented {
+			t.Errorf("%s: status = %d, want 501", path, res.StatusCode)
+		}
+	}
+}

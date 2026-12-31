@@ -315,3 +315,11 @@ func TestGcloudMultipartBoundary(t *testing.T) {
 		t.Fatalf("multipart upload returned %d: %s", res.code, res.body)
 	}
 }
+
+func TestUnknownJSONMethodIsNotEmulated(t *testing.T) {
+	e := newRawEmulator(t)
+	res := e.do("GET", "/storage/v1/b/raw/notAMethod", nil, "")
+	if res.code != 501 || !strings.Contains(res.body, "GET /storage/v1/b/raw/notAMethod") {
+		t.Fatalf("got %d %s, want a 501 naming the method and path", res.code, res.body)
+	}
+}

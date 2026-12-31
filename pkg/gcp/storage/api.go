@@ -211,7 +211,7 @@ func (s *Service) serveJSON(w http.ResponseWriter, r *http.Request, segs []strin
 			"email_address": "service-" + projectNumber(segs[1]) + "@gs-project-accounts.iam.gserviceaccount.com",
 		})
 	default:
-		return notFound("Not found.")
+		return &apiError{Code: http.StatusNotImplemented, Reason: "notImplemented", Message: "gcp-local doesn't emulate " + r.Method + " " + r.URL.Path + "."}
 	}
 	return methodNotAllowed()
 }

@@ -248,7 +248,7 @@ func (s *Service) federationCall(db *sql.DB, project string, p wifPath, r *http.
 			return s.undeletePool(db, project, p)
 		}
 	}
-	return nil, wifErr(404, "NOT_FOUND", "gcp-local doesn't emulate %s %s.", r.Method, r.URL.Path)
+	return nil, wifErr(501, "UNIMPLEMENTED", "gcp-local doesn't emulate %s %s.", r.Method, r.URL.Path)
 }
 
 func presentPool(p *wifPool, project string) *wifPool {
@@ -545,7 +545,7 @@ func (s *Service) providerCall(db *sql.DB, project string, p wifPath, r *http.Re
 		case http.MethodGet:
 			return s.listProviders(db, project, p, q)
 		}
-		return nil, wifErr(404, "NOT_FOUND", "gcp-local doesn't emulate %s %s.", r.Method, r.URL.Path)
+		return nil, wifErr(501, "UNIMPLEMENTED", "gcp-local doesn't emulate %s %s.", r.Method, r.URL.Path)
 	}
 	name := p.providerName(project)
 	cur, e := s.loadProvider(db, name)
@@ -587,7 +587,7 @@ func (s *Service) providerCall(db *sql.DB, project string, p wifPath, r *http.Re
 		}
 		return s.operation(db, project, name, "WorkloadIdentityPoolProvider", presentProvider(cur, project))
 	}
-	return nil, wifErr(404, "NOT_FOUND", "gcp-local doesn't emulate %s %s.", r.Method, r.URL.Path)
+	return nil, wifErr(501, "UNIMPLEMENTED", "gcp-local doesn't emulate %s %s.", r.Method, r.URL.Path)
 }
 
 func (s *Service) createProvider(db *sql.DB, project string, p wifPath, id string, body map[string]any) (any, *wifError) {

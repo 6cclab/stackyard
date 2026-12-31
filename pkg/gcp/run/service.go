@@ -358,6 +358,10 @@ func (s *Service) Handler() (http.Handler, error) {
 			s.serveDomains(w, req)
 			return
 		}
+		if strings.HasPrefix(req.URL.Path, "/apis/") {
+			v1NotEmulated(w, req)
+			return
+		}
 		if _, ok := parseHost(req.Host); !ok &&
 			(strings.HasPrefix(req.URL.Path, "/v2/") || strings.HasPrefix(req.URL.Path, "/v1/") || req.ProtoMajor == 2 && strings.HasPrefix(req.Header.Get("Content-Type"), "application/grpc")) {
 			api.ServeHTTP(w, req)

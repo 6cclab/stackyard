@@ -89,6 +89,9 @@ func (s *Service) Handler() (http.Handler, error) {
 		// after the call doesn't lose it.
 		ModifyResponse: func(res *http.Response) error {
 			gcplocal.GRPCTrailersOnly(res)
+			if err := gcplocal.UnroutedIsNotEmulated(res); err != nil {
+				return err
+			}
 			if !isAdminWrite(res.Request) {
 				return nil
 			}

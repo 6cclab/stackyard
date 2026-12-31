@@ -22,9 +22,11 @@ running gcp-local:
   eval "$(stackyard gcp env)"
 
 The *_EMULATOR_HOST variables cover the libraries that read them. gcloud gets
-gcp-local's endpoints (every API it serves but Cloud Run, which gcloud calls
-through an older API), the default project, and a placeholder access token, so
-it never sends your own credentials.
+gcp-local's endpoints, the default project, and a placeholder access token, so
+it never sends your own credentials. gcloud has no endpoint setting for Billing
+Budgets or Service Networking, so "gcloud billing budgets", "gcloud services
+vpc-peerings" and "gcloud services peered-dns-domains" still call Google Cloud,
+with the placeholder token.
 eval "$(stackyard gcp env --unset)" undoes it.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {

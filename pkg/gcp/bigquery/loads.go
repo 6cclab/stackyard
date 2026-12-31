@@ -313,7 +313,7 @@ func withTables(res *reply) *reply {
 func (s *Service) serveStorage(w http.ResponseWriter, r *http.Request) {
 	base := s.storage()
 	if base == "" {
-		writeError(w, notFound("gcp-local doesn't emulate %s %s.", r.Method, r.URL.Path))
+		writeError(w, notEmulated(r))
 		return
 	}
 	path := r.URL.EscapedPath() // object names can hold an escaped "/"

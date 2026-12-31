@@ -102,6 +102,9 @@ type Service struct {
 
 	exportMu sync.Mutex        // one export at a time
 	saved    map[string][]byte // database -> the data last written to its file
+	// noSave are the databases whose file the emulator couldn't load. They
+	// aren't saved: that would write over the only copy of their data.
+	noSave map[string]bool
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -129,7 +132,7 @@ func Open(stateDir string, opts Options) (*Service, error) {
 	s := &Service{
 		opts: opts, stateDir: stateDir, stateKey: local.StateKey(stateDir),
 		tracker: newTracker(opts.Now, opts.ExportDelay), client: &http.Client{Timeout: 5 * time.Minute},
-		ready: make(chan struct{}), saved: map[string][]byte{}, ctx: ctx, cancel: cancel,
+		ready: make(chan struct{}), saved: map[string][]byte{}, noSave: map[string]bool{}, ctx: ctx, cancel: cancel,
 	}
 	if opts.Runtime != nil {
 		opts.Runtime.StopAll(ctx, s.containerLabels())
@@ -383,6 +386,9 @@ func (s *Service) exportAll(addr string, names []string) {
 		}
 	}
 	for _, ns := range names {
+		if s.noSave[ns] {
+			continue
+		}
 		project := projectFor(ns, instances, projects, s.opts.DefaultProject)
 		if gcplocal.ValidateProjectID(project) != nil {
 			continue
@@ -396,6 +402,8 @@ func (s *Service) exportAll(addr string, names []string) {
 
 // importAll loads the saved data of every project.
 func (s *Service) importAll(addr string) {
+	s.exportMu.Lock()
+	defer s.exportMu.Unlock()
 	projects, _ := gcplocal.ListProjects(s.stateDir)
 	for _, project := range projects {
 		files, _ := filepath.Glob(filepath.Join(gcplocal.ProjectDir(s.stateDir, project), "database", "*.json"))
@@ -410,7 +418,8 @@ func (s *Service) importAll(addr string) {
 				_, err = s.call(addr, http.MethodPut, "/.json?ns="+url.QueryEscape(ns), data)
 			}
 			if err != nil {
-				log.Printf("database: load %s: %v", ns, err)
+				log.Printf("database: couldn't load the saved data of %s: %v. gcp-local leaves %s as it is while it runs. Fix or delete that file, then restart gcp-local.", ns, err, f)
+				s.noSave[ns] = true
 				continue
 			}
 			s.tracker.touch(ns, false)

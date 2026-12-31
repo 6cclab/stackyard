@@ -348,3 +348,32 @@ func TestCertificateManagerGateway(t *testing.T) {
 		t.Fatalf("gateway response = %d %s", w.Code, w.Body)
 	}
 }
+
+// gcloud lists every location ("-") unless it's given one.
+func TestListEveryLocation(t *testing.T) {
+	ctx := t.Context()
+	s := Open(t.TempDir(), func() time.Time { return time.Unix(1700000000, 0) })
+	t.Cleanup(func() { noError(t, s.Close()) })
+	c := newClient(t, s)
+	for _, parent := range []string{global, "projects/test-project/locations/europe-west1", "projects/other-project/locations/global"} {
+		op, err := c.CreateDnsAuthorization(ctx, &pb.CreateDnsAuthorizationRequest{Parent: parent, DnsAuthorizationId: "auth",
+			DnsAuthorization: &pb.DnsAuthorization{Domain: "example.com"}})
+		noError(t, err)
+		_, err = op.Wait(ctx)
+		noError(t, err)
+	}
+	var got []string
+	// One to a page, so the page token crosses from one location to the next.
+	for it := c.ListDnsAuthorizations(ctx, &pb.ListDnsAuthorizationsRequest{Parent: "projects/test-project/locations/-", PageSize: 1}); ; {
+		a, err := it.Next()
+		if errors.Is(err, iterator.Done) {
+			break
+		}
+		noError(t, err)
+		got = append(got, a.Name)
+	}
+	want := []string{"projects/test-project/locations/europe-west1/dnsAuthorizations/auth", global + "/dnsAuthorizations/auth"}
+	if strings.Join(got, " ") != strings.Join(want, " ") {
+		t.Fatalf("listed %v, want %v", got, want)
+	}
+}

@@ -1,6 +1,7 @@
 package local
 
 import (
+	"os"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -139,5 +140,33 @@ func TestOpenDBConcurrently(t *testing.T) {
 		if mode != "wal" {
 			t.Fatalf("journal mode %q, want wal", mode)
 		}
+	}
+}
+
+// Whichever of these runs first creates the home, so both keep it private.
+func TestStateDirsArePrivate(t *testing.T) {
+	for name, create := range map[string]func(home string) error{
+		"database": func(home string) error {
+			db, err := OpenDB(filepath.Join(home, "accounts"))
+			if err != nil {
+				return err
+			}
+			return db.Close()
+		},
+		"run state": func(home string) error { return WriteRunState(filepath.Join(home, "x.pid"), RunState{}) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			home := filepath.Join(t.TempDir(), "home")
+			if err := create(home); err != nil {
+				t.Fatal(err)
+			}
+			info, err := os.Stat(home)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := info.Mode().Perm(); got != 0o700 {
+				t.Errorf("home is %o, want 700", got)
+			}
+		})
 	}
 }

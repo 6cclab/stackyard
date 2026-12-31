@@ -294,3 +294,36 @@ func TestLockfilePinsTheRelease(t *testing.T) {
 		}
 	}
 }
+
+// Accounts the emulator couldn't load at start aren't in it, so a save would
+// write over the only copy.
+func TestAccountsThatDidNotLoadAreKept(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "projects", "other-project", "auth", "accounts.json")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	const saved = `{"users":[{"localId":"u1"}]}`
+	if err := os.WriteFile(path, []byte(saved), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f := newFakeEmulator(t)
+	failing := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/accounts:batchCreate") {
+			http.Error(w, "not now", http.StatusInternalServerError)
+			return
+		}
+		f.srv.Config.Handler.ServeHTTP(w, r)
+	}))
+	defer failing.Close()
+	addr := strings.TrimPrefix(failing.URL, "http://")
+	s := openAt(t, dir, addr, Options{SaveDelay: time.Hour})
+	s.loadAll(addr)
+	if code := post(t, s.Handler(), http.MethodPatch, "/emulator/v1/projects/other-project/config", `{}`); code != 200 {
+		t.Fatalf("config: %d", code)
+	}
+	s.Close()
+	if got, err := os.ReadFile(path); err != nil || string(got) != saved {
+		t.Fatalf("accounts.json = %q, %v; want it untouched", got, err)
+	}
+}
