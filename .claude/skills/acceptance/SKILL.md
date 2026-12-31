@@ -1,6 +1,6 @@
 ---
 name: acceptance
-description: Run the IaC acceptance test (Terraform and OpenTofu examples applied against gcp-local or aws-local) for the examples a change touches, locally or on CI, and read the result. Use after changing examples/, pkg/iac, a cmd/*/terraform*.go file, or a service a Terraform provider calls.
+description: Run the IaC acceptance test (Terraform and OpenTofu examples applied against gcp-local or aws-local) for the examples a change touches, locally or on CI, and read the result. Use after changing examples/, pkg/iac, a cmd/stackyard/*/terraform*.go file, or a service a Terraform provider calls.
 ---
 
 # Run the acceptance test
