@@ -40,6 +40,12 @@ network) echo "$*" >> "$dir/network-args"
   ls) [ -e "$dir/no-networks" ] || printf 'net-a\nnet-b\n'; exit 0 ;;
   prune) echo "Error response from daemon: a prune operation is already running" >&2; exit 1 ;;
   esac; exit 0 ;;
+images) printf 'gcp-local-fn/k1/p/eu/hello:r1\ngcp-local-fn/k1/p/eu/hello-two:r1\n'; exit 0 ;;
+rmi) echo "$*" >> "$dir/removed-args"; exit 0 ;;
+volume) case "$2" in
+  ls) printf 'pack-cache-gcp-local-fn_k1_p_eu_hello_cache.build\npack-cache-gcp-local-fn_k1_p_eu_hello_r1-abc-0123.launch\npack-cache-gcp-local-fn_k1_p_eu_hello-two_cache.build\n' ;;
+  *) echo "$*" >> "$dir/removed-args" ;;
+  esac; exit 0 ;;
 logs) echo "listening"; echo "warning: slow" >&2; exit 0 ;;
 ps) echo "$@" > "$dir/ps-args"
   printf 'gcp-local-fn-k1-p-eu-f\tgcp-local.function=projects/p/locations/eu/functions/f,gcp-local.kind=function,gcp-local.state=k1,other=x\n'
@@ -254,6 +260,37 @@ func TestRemoveNetworks(t *testing.T) {
 	}
 	if args, _ := os.ReadFile(filepath.Join(dir, "network-args")); strings.Contains(string(args), "network rm") {
 		t.Errorf("removed with no networks listed: %s", args)
+	}
+}
+
+// Every build of a function shares one cache, whatever its tag.
+func TestBuildCacheIsStable(t *testing.T) {
+	for image, want := range map[string]string{
+		"gcp-local-fn/k1/p/eu/hello:r1-abc":     "pack-cache-gcp-local-fn_k1_p_eu_hello_cache",
+		"gcp-local-fn/k1/p/eu/hello:r2-def":     "pack-cache-gcp-local-fn_k1_p_eu_hello_cache",
+		"localhost:9012/my-project/src/web":     "pack-cache-localhost_9012_my-project_src_web_cache",
+		"localhost:9012/my-project/src/web:v1":  "pack-cache-localhost_9012_my-project_src_web_cache",
+		"gcp-local-fn/k1/p/eu/hello-two:r1-abc": "pack-cache-gcp-local-fn_k1_p_eu_hello-two_cache",
+	} {
+		if got := buildCache(image); got != want {
+			t.Errorf("%s: %s, want %s", image, got, want)
+		}
+	}
+}
+
+// Deleting a function removes its images and build caches, the ones named by
+// pack before included, and leaves those of a function whose name starts the same.
+func TestRemoveImagesRemovesBuildCaches(t *testing.T) {
+	d, dir := fakeDocker(t)
+	n, err := d.RemoveImages(context.Background(), "gcp-local-fn/k1/p/eu/hello:")
+	if n != 1 || err != nil {
+		t.Fatalf("removed %d images, %v", n, err)
+	}
+	got, _ := os.ReadFile(filepath.Join(dir, "removed-args"))
+	want := "rmi -f gcp-local-fn/k1/p/eu/hello:r1\n" +
+		"volume rm -f pack-cache-gcp-local-fn_k1_p_eu_hello_cache.build pack-cache-gcp-local-fn_k1_p_eu_hello_r1-abc-0123.launch\n"
+	if string(got) != want {
+		t.Errorf("docker calls:\n%s\nwant\n%s", got, want)
 	}
 }
 

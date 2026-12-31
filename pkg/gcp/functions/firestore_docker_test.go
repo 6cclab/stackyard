@@ -51,6 +51,7 @@ func TestDockerFunctionFirestoreWrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	logs := &logCollector{added: make(chan struct{}, 1)}
+	t.Cleanup(func() { RemoveImages(context.Background(), rt, dir, "") })
 	svc, err := Open(dir, Options{Runtime: rt, Storage: st, Logs: logs})
 	if err != nil {
 		t.Fatal(err)

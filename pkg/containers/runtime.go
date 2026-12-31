@@ -44,8 +44,8 @@ type Runtime interface {
 	RemoveImage(ctx context.Context, image string) error
 	// StopAll removes every container that has all the labels.
 	StopAll(ctx context.Context, labels map[string]string) error
-	// RemoveImages deletes every image whose name starts with prefix, and
-	// returns how many it deleted.
+	// RemoveImages deletes every image whose name starts with prefix, with
+	// their build caches, and returns how many images it deleted.
 	RemoveImages(ctx context.Context, prefix string) (int, error)
 }
 
@@ -180,16 +180,32 @@ func (d *Docker) Build(ctx context.Context, dir, image string, env map[string]st
 	args := []string{"run", "--rm",
 		"-v", "/var/run/docker.sock:/var/run/docker.sock",
 		"-v", dir + ":/workspace", "-w", "/workspace",
-		// A fixed key lets builds reuse their cache volumes.
-		"-e", "PACK_VOLUME_KEY=gcp-local",
 		PackImage, "build", image,
 		"--builder", builder, "--trust-builder", "--pull-policy", "if-not-present",
 		"--platform", "linux/amd64",
+		"--cache", "type=build;format=volume;name=" + buildCache(image) + ".build",
+		"--cache", "type=launch;format=volume;name=" + buildCache(image) + ".launch",
 	}
 	for _, k := range SortedKeys(env) {
 		args = append(args, "--env", k+"="+env[k])
 	}
 	return d.run(ctx, log, args...)
+}
+
+// buildCache names an image's build cache volumes, without their .build and
+// .launch endings. It leaves the image's tag out: pack's own names have it, so
+// a build with a new tag never found the last one's cache and left it behind.
+func buildCache(image string) string {
+	if i := strings.LastIndex(image, ":"); i > strings.LastIndex(image, "/") {
+		image = image[:i]
+	}
+	return cachePrefix(image + ":cache")
+}
+
+// cachePrefix is how pack turns an image name, or the start of one, into the
+// name of its cache volumes.
+func cachePrefix(image string) string {
+	return "pack-cache-" + strings.NewReplacer("/", "_", ":", "_").Replace(image)
 }
 
 func (d *Docker) Pull(ctx context.Context, image string, log *bytes.Buffer) error {
@@ -424,7 +440,7 @@ func (d *Docker) Run(ctx context.Context, c Container, log io.Writer) (int, erro
 
 func (d *Docker) Stop(ctx context.Context, name string) error {
 	var out bytes.Buffer
-	err := d.run(ctx, &out, "rm", "-f", name)
+	err := d.run(ctx, &out, "rm", "-fv", name) // v: its anonymous volumes too
 	if err != nil && strings.Contains(out.String(), "No such container") {
 		return nil
 	}
@@ -458,7 +474,7 @@ func (d *Docker) StopAll(ctx context.Context, labels map[string]string) error {
 	if err != nil || len(ids) == 0 {
 		return err
 	}
-	return d.run(ctx, nil, append([]string{"rm", "-f"}, ids...)...)
+	return d.run(ctx, nil, append([]string{"rm", "-fv"}, ids...)...)
 }
 
 // Names lists the names of every container, running or not, that has all
@@ -585,10 +601,30 @@ func (d *Docker) RemoveImages(ctx context.Context, prefix string) (int, error) {
 			images = append(images, image)
 		}
 	}
-	if len(images) == 0 {
-		return 0, nil
+	if len(images) > 0 {
+		if err := d.run(ctx, nil, append([]string{"rmi", "-f"}, images...)...); err != nil {
+			return len(images), err
+		}
 	}
-	return len(images), d.run(ctx, nil, append([]string{"rmi", "-f"}, images...)...)
+	return len(images), d.removeCaches(ctx, cachePrefix(prefix))
+}
+
+// removeCaches deletes the build cache volumes whose names start with prefix.
+func (d *Docker) removeCaches(ctx context.Context, prefix string) error {
+	var out bytes.Buffer
+	if err := d.run(ctx, &out, "volume", "ls", "-q", "--filter", "name="+prefix); err != nil {
+		return err
+	}
+	var caches []string
+	for _, v := range strings.Fields(out.String()) {
+		if strings.HasPrefix(v, prefix) { // Docker's filter matches anywhere in the name
+			caches = append(caches, v)
+		}
+	}
+	if len(caches) == 0 {
+		return nil
+	}
+	return d.run(ctx, nil, append([]string{"volume", "rm", "-f"}, caches...)...)
 }
 
 // SortedKeys returns a map's keys in order.

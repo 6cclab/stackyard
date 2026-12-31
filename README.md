@@ -2328,7 +2328,7 @@ stackyard gcp status                # whether it's running (exit 3 if not), and 
 stackyard gcp env [--unset]         # variables for client libraries and gcloud: eval "$(stackyard gcp env)"
 stackyard gcp pull [SERVICE...]     # fetch the Docker images services run, before first use
 stackyard gcp config my-project     # set the default project
-stackyard gcp reset [--project P]   # delete stored state, function images and leftover containers
+stackyard gcp reset [--project P]   # delete stored state, function images, their build caches and leftover containers
                                 # (while running: services restart for a moment; asks first)
 stackyard gcp terraform …           # run Terraform against gcp-local
 stackyard gcp tofu …                # run OpenTofu against gcp-local
