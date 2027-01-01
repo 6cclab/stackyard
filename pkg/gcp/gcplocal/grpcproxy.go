@@ -1,6 +1,7 @@
 package gcplocal
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 )
@@ -25,4 +26,19 @@ func GRPCTrailersOnly(res *http.Response) {
 			res.Header.Del(k)
 		}
 	}
+}
+
+// EncodeGRPCMessage percent-encodes a grpc-message value: only what gRPC says
+// to. Node.js clients leave an escaped "/" as it is, which breaks links.
+func EncodeGRPCMessage(s string) string {
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c < 0x20 || c > 0x7e || c == '%' {
+			fmt.Fprintf(&b, "%%%02X", c)
+		} else {
+			b.WriteByte(c)
+		}
+	}
+	return b.String()
 }

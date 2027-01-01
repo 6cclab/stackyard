@@ -51,10 +51,10 @@ editing your configuration. For the length of the command it adds
 
 Calls to any other host are blocked, except during init, which downloads
 providers and modules. ` + display + `'s own files for local runs
-go in ` + terraformDataDir + `/. Run "gcp-local ` + binary + ` init" once first.
+go in ` + terraformDataDir + `/. Run "stackyard gcp ` + binary + ` init" once first.
 
 For ` + display + `'s own help, run "` + binary + ` -help", or add -help after a
-command: "gcp-local ` + binary + ` plan -help".`,
+command: "stackyard gcp ` + binary + ` plan -help".`,
 		DisableFlagParsing: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if iac.HelpOnly(args) {
@@ -122,7 +122,7 @@ func runTerraform(cmd *cobra.Command, binary, display string, args []string) err
 	if !isInit {
 		out, err := iac.ProviderSchema(bin, dir, terraformDataDir, env)
 		if err != nil {
-			return fmt.Errorf("couldn't read the provider schema. Run `gcp-local %s init` first.\n%v", binary, err)
+			return fmt.Errorf("couldn't read the provider schema. Run `stackyard gcp %s init` first.\n%v", binary, err)
 		}
 		if err := console.RecordTerraformSchema(dir, terraformDataDir, out); err != nil {
 			fmt.Fprintf(cmd.ErrOrStderr(), "Couldn't save the provider schema the console uses for drift (%v). The console may show differences that aren't drift.\n", err)

@@ -31,6 +31,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -49,6 +50,7 @@ type fakeEmulator struct {
 	deleted  []string // documents deleted through the REST API
 	noMount  bool     // act as if Docker didn't share the state directory
 	firestorepb.UnimplementedFirestoreServer
+	listens []string // each listener target: ID, authorization, database
 }
 
 func newFakeEmulator() *fakeEmulator {
@@ -86,6 +88,25 @@ func (f *fakeEmulator) BatchGetDocuments(r *firestorepb.BatchGetDocumentsRequest
 		}
 	}
 	return nil
+}
+
+// Listen accepts every target.
+func (f *fakeEmulator) Listen(stream firestorepb.Firestore_ListenServer) error {
+	md, _ := metadata.FromIncomingContext(stream.Context())
+	for {
+		r, err := stream.Recv()
+		if err != nil {
+			return nil
+		}
+		f.mu.Lock()
+		f.listens = append(f.listens, fmt.Sprint(r.GetAddTarget().GetTargetId(), md.Get("authorization"), md.Get("google-cloud-resource-prefix")))
+		f.mu.Unlock()
+		if err := stream.Send(&firestorepb.ListenResponse{ResponseType: &firestorepb.ListenResponse_TargetChange{TargetChange: &firestorepb.TargetChange{
+			TargetChangeType: firestorepb.TargetChange_ADD, TargetIds: []int32{r.GetAddTarget().GetTargetId()},
+		}}}); err != nil {
+			return err
+		}
+	}
 }
 
 // handler serves one fake emulator container.

@@ -638,7 +638,7 @@ func writeDenied(w http.ResponseWriter, e *Error, isGRPC bool) {
 		h := w.Header()
 		h.Set("Content-Type", "application/grpc")
 		h.Set("Grpc-Status", fmt.Sprint(int(code)))
-		h.Set("Grpc-Message", encodeGRPCMessage(e.message))
+		h.Set("Grpc-Message", gcplocal.EncodeGRPCMessage(e.message))
 		w.WriteHeader(http.StatusOK)
 		return
 	}
@@ -656,20 +656,6 @@ func writeDenied(w http.ResponseWriter, e *Error, isGRPC bool) {
 		"code": code, "message": e.message, "status": name,
 		"errors": []map[string]string{{"message": e.message, "domain": "global", "reason": reason}},
 	}})
-}
-
-// encodeGRPCMessage percent-encodes a grpc-message value.
-func encodeGRPCMessage(s string) string {
-	var b strings.Builder
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		if c < 0x20 || c > 0x7e || c == '%' {
-			fmt.Fprintf(&b, "%%%02X", c)
-		} else {
-			b.WriteByte(c)
-		}
-	}
-	return b.String()
 }
 
 // CheckPolicyHTTP authorizes a change to a gateway project policy.

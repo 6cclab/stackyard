@@ -225,7 +225,7 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 	if isGRPC(r) {
 		w.Header().Set("Content-Type", "application/grpc")
 		w.Header().Set("Grpc-Status", strconv.Itoa(int(st.Code())))
-		w.Header().Set("Grpc-Message", url.PathEscape(st.Message()))
+		w.Header().Set("Grpc-Message", gcplocal.EncodeGRPCMessage(st.Message()))
 		w.WriteHeader(http.StatusOK)
 		return
 	}

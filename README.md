@@ -652,8 +652,9 @@ start pulls a 1.5 GB image. gcp-local adds what the emulator lacks:
 - The Firestore Admin API manages default and named databases, composite indexes, and field
   settings. A newly created index becomes `READY` after one second on the service clock.
   `RunQuery` and `RunAggregationQuery` return `FAILED_PRECONDITION` with a creation link
-  when the required index is missing or still building. Single-field index overrides apply to
-  queries. Set `"firestore": {"require_indexes": false}` in `config.json` to opt out of these
+  when the required index is missing or still building. So does a listener in a server client
+  library. Listeners in the Firebase web SDK, which use another protocol in a browser, aren't checked.
+  Single-field index overrides apply to queries. Set `"firestore": {"require_indexes": false}` in `config.json` to opt out of these
   checks on both Firestore and Datastore. They are enabled by default. [Firestore index types](https://firebase.google.com/docs/firestore/query-data/index-overview)
 - Daily and weekly backup schedules run on the service clock at midnight UTC, with weekly schedules
   running on the selected weekday. Backups expire after their configured retention period. Restore
@@ -1736,6 +1737,14 @@ Cloud. Docker trusts plain HTTP on localhost. With IAM enforcement on, use
 ```
 docker tag my-app localhost:9012/my-project/containers/my-app:1
 docker push localhost:9012/my-project/containers/my-app:1
+```
+
+If `docker push` fails with `server gave HTTP response to HTTPS client`, your Docker doesn't treat
+localhost as a plain HTTP registry. Build and push in one step instead, which needs no change to
+Docker's settings:
+
+```
+docker buildx build --output type=image,name=localhost:9012/my-project/containers/my-app:1,push=true,registry.insecure=true .
 ```
 
 Repositories report Google Cloud's `registry_uri` (`europe-west1-docker.pkg.dev/my-project/containers`),

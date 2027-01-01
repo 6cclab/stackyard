@@ -314,19 +314,24 @@ func (s *Service) checkQuery(req *http.Request) (string, error) {
 	if !isGRPC(req) {
 		database, _ = requestDatabase(req)
 	}
+	return database, s.requireIndex(database, query, aggregate)
+}
+
+// requireIndex refuses a query that needs an index the database doesn't have.
+func (s *Service) requireIndex(database string, query *pb.StructuredQuery, aggregate []string) error {
 	if s.opts.SkipIndexChecks || len(query.GetFrom()) != 1 {
-		return database, nil
+		return nil
 	}
 	project, err := parseDatabase(database)
 	if err != nil {
-		return database, err
+		return err
 	}
 	group := database + "/collectionGroups/" + query.GetFrom()[0].GetCollectionId()
 	idx, err := s.queryIndex(group, project, query, aggregate)
 	if err != nil || idx == nil {
-		return database, err
+		return err
 	}
-	return database, status.Errorf(codes.FailedPrecondition, "The query requires an index. You can create it here: %s", indexLink(project, group, idx))
+	return status.Errorf(codes.FailedPrecondition, "The query requires an index. You can create it here: %s", indexLink(project, group, idx))
 }
 
 func (s *Service) queryIndex(group, project string, query *pb.StructuredQuery, aggregate []string) (*adminpb.Index, error) {

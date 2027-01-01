@@ -24,3 +24,14 @@ func TestGRPCTrailersOnly(t *testing.T) {
 		}
 	}
 }
+
+func TestEncodeGRPCMessage(t *testing.T) {
+	for in, want := range map[string]string{
+		"See https://x.test/a?b=c&d": "See https://x.test/a?b=c&d", // Node.js doesn't undo %2F
+		"100%\n\u00e9":               "100%25%0A%C3%A9",
+	} {
+		if got := EncodeGRPCMessage(in); got != want {
+			t.Errorf("%q: got %q, want %q", in, got, want)
+		}
+	}
+}

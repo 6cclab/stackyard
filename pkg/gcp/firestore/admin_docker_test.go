@@ -115,6 +115,18 @@ func TestDockerAdminData(t *testing.T) {
 	if _, err := query.Documents(ctx).GetAll(); status.Code(err) != codes.FailedPrecondition || !strings.Contains(err.Error(), "create_composite=") {
 		t.Fatalf("query without index: %v", err)
 	}
+	listen := func() (int, error) {
+		it := query.Snapshots(ctx)
+		defer it.Stop()
+		snap, err := it.Next()
+		if err != nil {
+			return 0, err
+		}
+		return snap.Size, nil
+	}
+	if _, err := listen(); status.Code(err) != codes.FailedPrecondition || !strings.Contains(err.Error(), "create_composite=") {
+		t.Fatalf("listener without index: %v", err)
+	}
 	const group = source + "/collectionGroups/orders"
 	o, err := a.UpdateField(ctx, &adminpb.UpdateFieldRequest{Field: &adminpb.Field{
 		Name: group + "/fields/status", IndexConfig: &adminpb.Field_IndexConfig{},
@@ -147,6 +159,9 @@ func TestDockerAdminData(t *testing.T) {
 	}
 	if rows, err := query.Documents(ctx).GetAll(); err != nil || len(rows) != 1 {
 		t.Fatalf("query with ready index: got %d rows, %v", len(rows), err)
+	}
+	if n, err := listen(); err != nil || n != 1 {
+		t.Fatalf("listener with ready index: got %d rows, %v", n, err)
 	}
 	exp, err := a.ExportDocuments(ctx, &adminpb.ExportDocumentsRequest{
 		Name: source, CollectionIds: []string{"orders"}, OutputUriPrefix: "gs://firestore-exports/test-export",
