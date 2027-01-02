@@ -79,10 +79,10 @@ test("runs a workflow from the console and follows it", async ({ page }) => {
   const start = async () => {
     const server = spawn(bin, ["start"], { env, stdio: ["ignore", log, log], detached: true });
     server.unref();
-    const state = async () => {
-      if (server.exitCode !== null) return `exited with ${server.exitCode}: ${readFileSync(logFile, "utf8")}`;
-      return (await fetch(base + "/health").catch(() => null))?.ok ? "running" : "starting";
-    };
+    // Raced, because whatever else holds the port may accept the request and never answer it.
+    const exited = new Promise<string>((done) => server.once("exit", (code) => done(`exited with ${code}: ${readFileSync(logFile, "utf8")}`)));
+    const health = () => fetch(base + "/health").then((r) => (r.ok ? "running" : "starting"), () => "starting");
+    const state = () => Promise.race([exited, health()]);
     await expect.poll(state, { message: "github-local starts" }).not.toBe("starting");
     expect(await state()).toBe("running");
   };
