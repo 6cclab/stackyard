@@ -1595,7 +1595,12 @@ behavior. Topic CMEK validation checks usability of the key.
 
 Built:
 
-- Structured queries and aggregations check for required indexes before reaching the emulator.
+- Structured queries and aggregations check for required indexes before reaching the emulator. So do
+  gRPC listeners: `Listen` is relayed message by message (`pkg/gcp/firestore/listen.go`), and a query
+  with no index is answered with a removed target carrying the error, while the stream's other targets
+  go on. A browser's listeners (WebChannel, `webchannel.go`) can't be answered that way, since the
+  emulator numbers what it sends: the query is swapped for one the emulator refuses, and its error is
+  reworded to ours.
   Firestore resolves single-field overrides and collection-group scope. Both Admin APIs advance
   composite indexes from `CREATING` to `READY` on the clock. `firestore.require_indexes` defaults
   to true and controls both proxies. [Firestore index types](https://firebase.google.com/docs/firestore/query-data/index-overview)

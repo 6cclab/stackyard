@@ -652,7 +652,8 @@ start pulls a 1.5 GB image. gcp-local adds what the emulator lacks:
 - The Firestore Admin API manages default and named databases, composite indexes, and field
   settings. A newly created index becomes `READY` after one second on the service clock.
   `RunQuery` and `RunAggregationQuery` return `FAILED_PRECONDITION` with a creation link
-  when the required index is missing or still building. Single-field index overrides apply to
+  when the required index is missing or still building, and so do listeners, from server client
+  libraries and from the Firebase web SDK in a browser. Single-field index overrides apply to
   queries. Set `"firestore": {"require_indexes": false}` in `config.json` to opt out of these
   checks on both Firestore and Datastore. They are enabled by default. [Firestore index types](https://firebase.google.com/docs/firestore/query-data/index-overview)
 - Daily and weekly backup schedules run on the service clock at midnight UTC, with weekly schedules
@@ -1730,12 +1731,21 @@ GKE Enterprise and fleet features are outside the emulator.
 
 Docker repositories have a registry that `docker push` and `docker pull` work with, at
 `localhost:9012/PROJECT/REPOSITORY/IMAGE`: the path that follows `LOCATION-docker.pkg.dev/` in Google
-Cloud. Docker trusts plain HTTP on localhost. With IAM enforcement on, use
+Cloud. Docker trusts plain HTTP on localhost, unless you've set `insecure-registries` (see below). With IAM enforcement on, use
 `docker login localhost:9012 -u oauth2accesstoken --password-stdin` with a local bearer token.
 
 ```
 docker tag my-app localhost:9012/my-project/containers/my-app:1
 docker push localhost:9012/my-project/containers/my-app:1
+```
+
+If `docker push` fails with `server gave HTTP response to HTTPS client`, your Docker settings list
+`insecure-registries`. From Docker 29.10, [that list replaces the default one](https://docs.docker.com/engine/release-notes/29/),
+which had localhost in it. Add `localhost:9012` (and `localhost:4566` for aws-local) to the list and
+restart Docker, or build and push in one step:
+
+```
+docker buildx build --output type=image,name=localhost:9012/my-project/containers/my-app:1,push=true,registry.insecure=true .
 ```
 
 Repositories report Google Cloud's `registry_uri` (`europe-west1-docker.pkg.dev/my-project/containers`),

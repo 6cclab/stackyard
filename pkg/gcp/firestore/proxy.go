@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"cloud.google.com/go/firestore/apiv1/admin/adminpb"
+	pb "cloud.google.com/go/firestore/apiv1/firestorepb"
 	"cloud.google.com/go/longrunning/autogen/longrunningpb"
 	"google.golang.org/genproto/googleapis/api/annotations"
 	"google.golang.org/grpc"
@@ -36,6 +37,8 @@ func (s *Service) Handler() (http.Handler, error) {
 	g := grpc.NewServer()
 	adminpb.RegisterFirestoreAdminServer(g, &s.adminServer)
 	longrunningpb.RegisterOperationsServer(g, s)
+	listener := grpc.NewServer(grpc.MaxRecvMsgSize(maxMessage))
+	pb.RegisterFirestoreServer(listener, &listenServer{s: s})
 
 	r := &rest.Handler{}
 	if err := r.Register(adminpb.File_google_firestore_admin_v1_firestore_admin_proto.Services().ByName("FirestoreAdmin"), &s.adminServer); err != nil {
@@ -61,12 +64,11 @@ func (s *Service) Handler() (http.Handler, error) {
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.SetURL(&url.URL{Scheme: "http", Host: pr.In.Context().Value(addrKey{}).(string)})
 			pr.Out.Host = pr.In.Host
-			auth := emulatorAuth(pr.In.Header.Get("Authorization"))
-			if serviceAccountEmail(s.opts.Tokens, iamcheck.BearerToken(pr.In)) != "" {
-				auth = "Bearer owner"
-			}
-			if auth != "" {
+			if auth := s.emulatorAuth(pr.In); auth != "" {
 				pr.Out.Header.Set("Authorization", auth)
+			}
+			if pr.In.URL.Path == webListen {
+				pr.Out.Header.Set("Accept-Encoding", "identity") // webRefusals reads the answer
 			}
 		},
 		Transport: roundTripper(func(r *http.Request) (*http.Response, error) {
@@ -86,6 +88,9 @@ func (s *Service) Handler() (http.Handler, error) {
 		FlushInterval: -1, // stream listener and query responses as they come
 		ModifyResponse: func(res *http.Response) error {
 			s.recordWriteResult(res)
+			if res.Request.URL.Path == webListen {
+				res.Body = &webRefusals{ReadCloser: res.Body}
+			}
 			gcplocal.GRPCTrailersOnly(res)
 			return nil
 		},
@@ -123,6 +128,12 @@ func (s *Service) Handler() (http.Handler, error) {
 			fail(w, req, err)
 			return
 		}
+		if req.URL.Path == webListen {
+			if err := s.refuseWebQueries(req); err != nil {
+				fail(w, req, status.Error(codes.InvalidArgument, err.Error()))
+				return
+			}
+		}
 		ctx, cancel := context.WithTimeout(req.Context(), startWait)
 		addr, err := s.wait(ctx)
 		cancel()
@@ -143,11 +154,21 @@ func (s *Service) Handler() (http.Handler, error) {
 		if db != "" {
 			s.touch(db, write)
 		}
-		proxy.ServeHTTP(w, req.WithContext(context.WithValue(req.Context(), addrKey{}, addr)))
+		ctx = context.WithValue(req.Context(), addrKey{}, addr)
+		if isGRPC(req) && req.URL.Path == pb.Firestore_Listen_FullMethodName {
+			listener.ServeHTTP(w, req.WithContext(context.WithValue(ctx, authKey{}, s.emulatorAuth(req))))
+			return
+		}
+		proxy.ServeHTTP(w, req.WithContext(ctx))
 	}), nil
 }
 
-type addrKey struct{}
+// What a proxied request carries to whatever sends it on: the emulator's
+// address, and for a listener the Authorization header to send.
+type (
+	addrKey struct{}
+	authKey struct{}
+)
 
 func isGRPC(r *http.Request) bool {
 	return r.ProtoMajor == 2 && strings.HasPrefix(r.Header.Get("Content-Type"), "application/grpc")
@@ -178,8 +199,12 @@ var readMethods = map[string]bool{
 
 // requestDatabase reads which database (projects/P/databases/D) a request
 // is for, and whether it may write. Client libraries name the database in
-// the google-cloud-resource-prefix header; REST paths name it.
+// the google-cloud-resource-prefix header; REST paths name it; browsers put
+// it in the query string.
 func requestDatabase(r *http.Request) (database string, write bool) {
+	if db, ok := webChannelDatabase(r); ok {
+		return db, r.URL.Path == webWrite && r.Method == http.MethodPost
+	}
 	if isGRPC(r) {
 		method := r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]
 		write = !readMethods[method]
@@ -221,7 +246,7 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 	if isGRPC(r) {
 		w.Header().Set("Content-Type", "application/grpc")
 		w.Header().Set("Grpc-Status", strconv.Itoa(int(st.Code())))
-		w.Header().Set("Grpc-Message", url.PathEscape(st.Message()))
+		w.Header().Set("Grpc-Message", gcplocal.EncodeGRPCMessage(st.Message()))
 		w.WriteHeader(http.StatusOK)
 		return
 	}
@@ -252,6 +277,15 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 type roundTripper func(*http.Request) (*http.Response, error)
 
 func (f roundTripper) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// emulatorAuth is the Authorization header to send the emulator for a
+// request. A service account's own token has admin access.
+func (s *Service) emulatorAuth(r *http.Request) string {
+	if serviceAccountEmail(s.opts.Tokens, iamcheck.BearerToken(r)) != "" {
+		return "Bearer owner"
+	}
+	return emulatorAuth(r.Header.Get("Authorization"))
+}
 
 // emulatorAuth is the Authorization header to send the emulator. It checks
 // security rules against a JWT (a Firebase ID token) and against no header

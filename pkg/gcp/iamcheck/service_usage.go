@@ -124,7 +124,7 @@ func writeRequestStatus(w http.ResponseWriter, err error, grpc bool) {
 	h := w.Header()
 	h.Set("Content-Type", "application/grpc")
 	h.Set("Grpc-Status", fmt.Sprint(int(st.Code())))
-	h.Set("Grpc-Message", encodeGRPCMessage(st.Message()))
+	h.Set("Grpc-Message", gcplocal.EncodeGRPCMessage(st.Message()))
 	if data, err := proto.Marshal(st.Proto()); err == nil {
 		h.Set("Grpc-Status-Details-Bin", base64.RawStdEncoding.EncodeToString(data))
 	}
