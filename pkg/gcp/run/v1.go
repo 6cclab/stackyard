@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"cloud.google.com/go/longrunning/autogen/longrunningpb"
 	"cloud.google.com/go/run/apiv2/runpb"
 	runv1 "google.golang.org/api/run/v1"
 	"google.golang.org/grpc/codes"
@@ -78,7 +79,13 @@ func (s *Service) serveV1(w http.ResponseWriter, r *http.Request) {
 			domainError(w, 404, "NotFound", "Service "+id+" was not found.")
 			return
 		}
-		if _, err := s.DeleteService(ctx, &runpb.DeleteServiceRequest{Name: cur.Name}); err != nil {
+		op, err := s.DeleteService(ctx, &runpb.DeleteServiceRequest{Name: cur.Name})
+		if err == nil {
+			// v1 gives the caller no operation to wait on, and Terraform's
+			// -replace creates the service again straight after.
+			_, err = s.WaitOperation(ctx, &longrunningpb.WaitOperationRequest{Name: op.Name})
+		}
+		if err != nil {
 			v1Error(w, err)
 			return
 		}
