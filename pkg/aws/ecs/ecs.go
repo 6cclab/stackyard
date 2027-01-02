@@ -169,6 +169,7 @@ func Open(stateDir string, now func() time.Time, options ...Options) *Service {
 	s.registerDefinitions()
 	s.registerTasks()
 	s.registerServices()
+	s.registerDeployments()
 	return s
 }
 

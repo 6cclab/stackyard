@@ -12,6 +12,7 @@ import (
 type serviceRecord struct {
 	Data        document
 	Deployments []*deployment
+	Rollouts    []document // service deployments, newest first (deployments.go)
 	Events      []document
 }
 
@@ -183,6 +184,7 @@ func (svc *serviceRecord) deploy(now time.Time, newID string) {
 	}, Config: config}
 	copyFields(dep.Data, config, "launchType", "platformVersion", "capacityProviderStrategy", "networkConfiguration", "serviceConnectConfiguration")
 	svc.Deployments = append([]*deployment{dep}, svc.Deployments...)
+	svc.startRollout(now, newID)
 }
 
 func (svc *serviceRecord) event(now time.Time, id, message string) {
@@ -207,6 +209,7 @@ func (s *Service) deleteService(_ protocol.Caller, state *regionState, in docume
 		return nil, invalid("The service cannot be stopped while it is scaled above 0.")
 	}
 	svc.Data["desiredCount"], svc.Data["status"] = 0, "DRAINING"
+	svc.endRollout(s.now(), "STOPPED", "STOPPED", "The service was deleted.")
 	for _, task := range tasksForService(state, svc) {
 		task.requestStop("ServiceSchedulerInitiated", "Service was deleted.", s.now())
 	}
@@ -422,6 +425,7 @@ func (s *Service) reconcile(c protocol.Caller, state *regionState, svc *serviceR
 			primary.Data["rolloutState"], primary.Data["updatedAt"] = "COMPLETED", timestamp(now)
 			primary.Data["rolloutStateReason"] = "ECS deployment " + primaryID + " completed."
 			svc.Deployments = svc.Deployments[:1]
+			svc.endRollout(now, "SUCCESSFUL", "ROLLBACK_SUCCESSFUL", "")
 			svc.event(now, s.newID(), "has reached a steady state.")
 		}
 		return
@@ -456,6 +460,7 @@ func (s *Service) failDeployment(svc *serviceRecord, primary *deployment, tasks 
 		}
 	}
 	if !rollback {
+		svc.failRollout(now, false, nil)
 		return
 	}
 	for i, previous := range svc.Deployments[1:] {
@@ -471,7 +476,9 @@ func (s *Service) failDeployment(svc *serviceRecord, primary *deployment, tasks 
 			delete(svc.Data, field)
 		}
 		maps.Copy(svc.Data, previous.Config)
+		svc.failRollout(now, true, previous)
 		svc.event(now, s.newID(), "is rolling back to deployment "+previous.Data.str("id")+".")
 		return
 	}
+	svc.failRollout(now, true, nil)
 }
