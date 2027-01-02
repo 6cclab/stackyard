@@ -16,6 +16,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/6cclab/stackyard/pkg/aws/awslocal"
 	"github.com/6cclab/stackyard/pkg/containers"
 	"github.com/6cclab/stackyard/pkg/containers/vm"
 	"github.com/6cclab/stackyard/pkg/local"
@@ -109,7 +110,7 @@ func (s *Service) startGuest(sc scope, v instanceRecord) error {
 	}
 	console := s.console(v.InstanceId)
 	err = vm.Start(ctx, r, containers.Container{Name: g.name, Image: v.Distribution, Env: env, Stdout: console, Stderr: console,
-		Labels: map[string]string{containers.LabelState: local.StateKey(s.stateDir), containers.LabelKind: "ec2-vm", "aws-local.account": sc.account}},
+		Labels: map[string]string{containers.LabelState: local.StateKey(s.stateDir), containers.LabelKind: "ec2-vm", awslocal.AccountLabel: sc.account}},
 		s.volumeName(v.BootVolume), g.scripts, "/run/local-vm/startup:ro")
 	if err != nil {
 		return err

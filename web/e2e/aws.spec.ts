@@ -36,7 +36,8 @@ test("creates a queue, sends a message and receives it", async ({ page }) => {
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect(notice(page, /^Sent message /)).toBeVisible();
   await page.getByRole("button", { name: "Receive" }).click();
-  await expect(page.getByText(`order ${suffix()}`, { exact: true })).toBeVisible();
+  // The editor above still holds the same text, so look only at received messages.
+  await expect(page.locator("pre", { hasText: `order ${suffix()}` })).toBeVisible();
 });
 
 test("edits a bucket setting in place", async ({ page }) => {

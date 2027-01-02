@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -35,6 +36,13 @@ var runStatePaths = map[string]func() string{
 	"gcp":    gcplocal.RunStatePath,
 	"aws":    awslocal.RunStatePath,
 	"github": githublocal.RunStatePath,
+}
+
+// runningClouds tell whether a run state's cloud answers.
+var runningClouds = map[string]func(*local.RunState) bool{
+	"gcp":    gcplocal.Running,
+	"aws":    awslocal.Running,
+	"github": githublocal.Running,
 }
 
 // inUse lists the clouds stop and status act on: the ones turned on, and
@@ -83,15 +91,58 @@ func newStopCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			var errs []error
-			for _, c := range clouds {
-				if err := runCloud(cmd, c, "stop"); err != nil {
-					errs = append(errs, fmt.Errorf("%s: %w", c, err))
-				}
-			}
-			return errors.Join(errs...)
+			return stopClouds(clouds, cloudState, func(c string) error { return runCloud(cmd, c, "stop") }, cmd.OutOrStdout())
 		},
 	}
+}
+
+// cloudState reads a cloud's run state, nil when it has none, and whether
+// that cloud answers.
+func cloudState(cloud string) (rs *local.RunState, answers bool) {
+	rs, err := local.ReadRunState(runStatePaths[cloud]())
+	if err != nil || rs == nil {
+		return nil, false
+	}
+	return rs, runningClouds[cloud](rs)
+}
+
+// stopWait is how long stop waits for a cloud that's already stopping.
+const stopWait = local.ShutdownTimeout + 5*time.Second
+
+// stopClouds stops each cloud. Clouds that one `stackyard start` runs stop
+// together, so stopping the first can stop the rest: those are waited for
+// and reported as stopped, which they were, rather than as not running.
+func stopClouds(clouds []string, state func(cloud string) (*local.RunState, bool), stop func(cloud string) error, out io.Writer) error {
+	were := map[string]int{}
+	for _, c := range clouds {
+		if rs, answers := state(c); answers {
+			were[c] = rs.PID
+		}
+	}
+	var errs []error
+	for _, c := range clouds {
+		pid, was := were[c]
+		if was {
+			// Waiting on another process is real time; poll until it's gone.
+			rs, answers := state(c)
+			for deadline := time.Now().Add(stopWait); rs != nil && rs.PID == pid && !answers && processAlive(pid) && time.Now().Before(deadline); rs, answers = state(c) {
+				time.Sleep(50 * time.Millisecond)
+			}
+			if rs == nil {
+				fmt.Fprintf(out, "Stopped %s-local (pid %d).\n", c, pid)
+				continue
+			}
+		}
+		if err := stop(c); err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", c, err))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+func processAlive(pid int) bool {
+	err := syscall.Kill(pid, 0)
+	return err == nil || errors.Is(err, syscall.EPERM)
 }
 
 func newStatusCmd() *cobra.Command {

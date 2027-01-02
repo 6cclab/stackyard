@@ -2,6 +2,7 @@ package kinesis_test
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"testing"
 	"time"
@@ -56,7 +57,7 @@ func TestClientSubscribeToShard(t *testing.T) {
 				Region:       awslocal.DefaultRegion,
 				Credentials:  credentials.NewStaticCredentialsProvider("test", "test", ""),
 				BaseEndpoint: aws.String("http://" + manager.Addr("edge")),
-				HTTPClient:   &http.Client{Transport: transport},
+				HTTPClient:   &http.Client{Transport: plainBody{transport}},
 				Retryer:      func() aws.Retryer { return aws.NopRetryer{} },
 			})
 			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
@@ -147,4 +148,19 @@ func TestClientSubscribeToShard(t *testing.T) {
 			}
 		})
 	}
+}
+
+// plainBody hides the WriteTo method of the SDK's request bodies. Once the SDK
+// has closed a body, which it does as soon as the response starts, WriteTo
+// returns io.EOF as an error (smithy-go's safeWriteToReadCloser). net/http may
+// still be checking that the body has ended, and then takes it for a failed
+// write and drops the connection, with the stream on it.
+type plainBody struct{ http.RoundTripper }
+
+func (t plainBody) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.Body != nil {
+		r = r.Clone(r.Context())
+		r.Body = struct{ io.ReadCloser }{r.Body}
+	}
+	return t.RoundTripper.RoundTrip(r)
 }

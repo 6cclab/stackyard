@@ -27,9 +27,10 @@ import (
 	"google.golang.org/api/option"
 	sqladmin "google.golang.org/api/sqladmin/v1beta4"
 
+	"net/netip"
+
 	"github.com/6cclab/stackyard/pkg/containers"
 	"github.com/6cclab/stackyard/pkg/gcp/iamcheck"
-	"net/netip"
 )
 
 func connectorEnv(t *testing.T, opts Options, bind string) (*Service, *sqladmin.Service, string, net.Addr) {
@@ -40,6 +41,7 @@ func connectorEnv(t *testing.T, opts Options, bind string) (*Service, *sqladmin.
 	if err != nil {
 		t.Fatal(err)
 	}
+	removeSockets(t, svc)
 	t.Cleanup(func() { svc.Close() })
 	addr, err := svc.ListenConnectors(bind)
 	if err != nil {
@@ -235,6 +237,12 @@ func TestDockerAuthProxy(t *testing.T) {
 	if runtime.GOOS == "linux" {
 		host = "127.0.0.1"
 	}
+	// The proxy dials no other port. On macOS the test could share it with a
+	// running gcp-local, which would then get the proxy's connections.
+	if conn, err := net.Dial("tcp", "127.0.0.1:3307"); err == nil {
+		conn.Close()
+		t.Fatal("something else listens on port 3307, where the Auth Proxy connects. If it's gcp-local, run `stackyard stop` first")
+	}
 	svc, api, endpoint, _ := connectorEnv(t, Options{ConnectorAddress: host}, "0.0.0.0:3307")
 	done := doneFn(t, api)
 	done(api.Instances.Insert(project, &sqladmin.DatabaseInstance{Name: "proxy-db", DatabaseVersion: "POSTGRES_16", Region: "europe-west1",
@@ -261,7 +269,7 @@ func TestDockerAuthProxy(t *testing.T) {
 			}
 		})
 	}
-	args := []string{"run", "-d", "--rm", "--name", name, "--network", network, image,
+	args := []string{"run", "-d", "--name", name, "--network", network, image,
 		"--address=0.0.0.0", "--port=15432", "--token=" + iamcheck.AdminToken, "--run-connection-test",
 		"--sqladmin-api-endpoint=" + strings.Replace(endpoint, "127.0.0.1", host, 1),
 		connectionName(project, "europe-west1", "proxy-db")}

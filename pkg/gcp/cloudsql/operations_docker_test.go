@@ -7,15 +7,17 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"cloud.google.com/go/cloudsqlconn"
 	"fmt"
-	"github.com/6cclab/stackyard/pkg/gcp/iamcheck"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/stdlib"
-	"golang.org/x/oauth2"
 	"net/http/httptest"
 	"testing"
 	"time"
+
+	"cloud.google.com/go/cloudsqlconn"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/stdlib"
+	"golang.org/x/oauth2"
+
+	"github.com/6cclab/stackyard/pkg/gcp/iamcheck"
 
 	"github.com/6cclab/stackyard/pkg/containers"
 	"github.com/6cclab/stackyard/pkg/gcp/storage"
@@ -41,6 +43,7 @@ func TestDockerOperations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	removeSockets(t, svc)
 	t.Cleanup(func() { svc.Close() })
 	tunnel, err := svc.ListenConnectors("127.0.0.1:0")
 	if err != nil {

@@ -8,9 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/6cclab/stackyard/pkg/containers"
 	"google.golang.org/api/option"
 	sqladmin "google.golang.org/api/sqladmin/v1beta4"
+
+	"github.com/6cclab/stackyard/pkg/containers"
 )
 
 func TestDockerSQLServer(t *testing.T) {
@@ -36,6 +37,7 @@ func TestDockerSQLServer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	removeSockets(t, svc)
 	t.Cleanup(func() { svc.Close() })
 	h, err := svc.Handler()
 	if err != nil {

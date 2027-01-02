@@ -228,8 +228,7 @@ fns, _ := functions.NewFunctionRESTClient(ctx, ep.REST("functions")...)
 bq, _ := bigquery.NewClient(ctx, "my-project", ep.REST("bigquery")...)
 ```
 
-The module path is `gcp-local`, so another module needs a `replace` directive pointing at a clone
-of this repo to import it.
+Import it as `github.com/6cclab/stackyard/pkg/gcp/client`.
 
 `stackyard gcp env` and `client.SetEndpoints` refuse to run when the run state puts a service anywhere
 but this machine: an empty URL, an `https` URL or a LAN address. A damaged run state or a `listen`
@@ -1496,9 +1495,7 @@ in separate local-mode containers. The Docker image is
 `apache/spark:4.0.2-scala2.13-java17-python3-ubuntu`. gcp-local downloads the shaded
 Hadoop 3 Cloud Storage connector `3.1.10` into the user cache on first use and
 mounts it into Spark containers. The connector reads and writes `gs://` paths
-through gcp-local's Storage endpoint at `host.docker.internal`. On Docker hosts
-where the bridge cannot reach loopback listeners, set `services.storage.listen`
-to an address reachable from Docker.
+through gcp-local's Storage endpoint at `host.docker.internal`.
 
 Job output is readable while Spark runs at the job's `driverOutputResourceUri`
 with `.000000000` appended. A batch's `runtimeInfo.outputUri` is the full object
