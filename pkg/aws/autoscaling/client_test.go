@@ -24,6 +24,7 @@ import (
 	"github.com/6cclab/stackyard/pkg/aws/stack"
 	"github.com/6cclab/stackyard/pkg/containers"
 	"github.com/6cclab/stackyard/pkg/containers/containerstest"
+	"github.com/6cclab/stackyard/pkg/local"
 )
 
 type testEnv struct {
@@ -45,6 +46,9 @@ func openTest(t *testing.T, runtime containers.Runtime) testEnv {
 	config := awslocal.DefaultConfig()
 	config.IAMEnforcement = "enforce"
 	config.StateDir = t.TempDir()
+	if _, ok := runtime.(*containers.Docker); ok {
+		containerstest.RemoveVolumes(t, local.StateKey(config.StateDir))
+	}
 	s, err := stack.Open(config, stack.Options{Now: clock.Now, Runtime: runtime})
 	if err != nil {
 		t.Fatal(err)

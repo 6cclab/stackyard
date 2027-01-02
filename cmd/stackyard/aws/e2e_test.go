@@ -82,6 +82,16 @@ func startInstance(t *testing.T, overrides ...string) *instance {
 	}
 	done := make(chan struct{})
 	go func() { cmd.Wait(); close(done) }()
+	if os.Getenv("STACKYARD_DOCKER_TESTS") == "1" {
+		// Registered first, so it runs once aws-local has stopped: EC2 disks.
+		t.Cleanup(func() {
+			reset := exec.Command(bin, "reset", "--yes")
+			reset.Env = env
+			if out, err := reset.CombinedOutput(); err != nil {
+				t.Errorf("reset: %v\n%s", err, out)
+			}
+		})
+	}
 	t.Cleanup(func() {
 		cmd.Process.Signal(os.Interrupt)
 		select {

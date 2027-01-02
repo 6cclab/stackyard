@@ -623,8 +623,9 @@ stackyard aws reset --account 111111111111 --yes   # one account
 stackyard aws reset --yes                           # every account, and the keys STS and IAM issued
 ```
 
-Without `--yes`, `reset` only says what it would delete. It keeps the config file, and it refuses to
-run while aws-local is running. It can't be undone.
+It also removes the Docker volumes that hold the disks of deleted EC2 instances. Without `--yes`,
+`reset` only says what it would delete. It keeps the config file, and it refuses to run while
+aws-local is running. It can't be undone.
 
 ## Push an image to ECR
 

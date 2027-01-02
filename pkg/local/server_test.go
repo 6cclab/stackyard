@@ -137,3 +137,38 @@ func TestShutdownClosesConnectionsWithoutRequests(t *testing.T) {
 		t.Errorf("the silent connection is still open (read %d bytes)", n)
 	}
 }
+
+// On Linux, containers reach the host at the Docker bridge's address, not at
+// loopback, so every service answers there too, at the same port.
+func TestListenForContainers(t *testing.T) {
+	sm := NewServerManager(testHealth)
+	sm.Register("storage", "127.0.0.1:0", echoHandler("storage"))
+	if err := sm.Listen(); err != nil {
+		t.Fatal(err)
+	}
+	// 192.0.2.1 is for documentation: no machine has it, as with the bridge
+	// inside Docker Desktop's VM.
+	if err := sm.ListenForContainers("192.0.2.1"); err != nil {
+		t.Errorf("an address this machine doesn't have: %v", err)
+	}
+	if err := sm.ListenForContainers("::1"); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- sm.Serve(ctx) }()
+	_, port, _ := net.SplitHostPort(sm.Addr("storage"))
+	second := "http://" + net.JoinHostPort("::1", port)
+	for _, url := range []string{"http://127.0.0.1:" + port, second} {
+		if got := get(t, url+"/x"); got != "storage /x" {
+			t.Errorf("%s: %q", url, got)
+		}
+	}
+	cancel()
+	if err := <-done; err != nil {
+		t.Fatalf("Serve: %v", err)
+	}
+	if _, err := http.Get(second + testHealth); err == nil {
+		t.Error("still answering containers after shutdown")
+	}
+}

@@ -12,7 +12,9 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"strconv"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -32,6 +34,8 @@ type managedServer struct {
 	addr     string
 	server   *http.Server
 	listener net.Listener
+	// containers is the second listener ListenForContainers adds, or nil.
+	containers net.Listener
 
 	// fresh are the connections that haven't started a request yet.
 	// Shutdown closes them at once: net/http counts one as idle only after
@@ -136,6 +140,33 @@ func (sm *ServerManager) Listen() error {
 	return nil
 }
 
+// ListenForContainers also serves every service on host, at the port Listen
+// bound: the address containers reach this machine on, where that isn't
+// loopback (see containers.HostForContainers). Services that already listen
+// beyond loopback need nothing more. An address this machine doesn't have
+// belongs to Docker's own VM, which forwards to loopback by itself.
+func (sm *ServerManager) ListenForContainers(host string) error {
+	sm.mu.Lock()
+	defer sm.mu.Unlock()
+	var errs []error
+	for _, s := range sm.servers {
+		addr := s.listener.Addr().(*net.TCPAddr)
+		if !addr.IP.IsLoopback() || addr.IP.String() == host {
+			continue
+		}
+		ln, err := net.Listen("tcp", net.JoinHostPort(host, strconv.Itoa(addr.Port)))
+		if errors.Is(err, syscall.EADDRNOTAVAIL) {
+			return nil
+		}
+		if err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", s.name, err))
+			continue
+		}
+		s.containers = ln
+	}
+	return errors.Join(errs...)
+}
+
 // WrapListener replaces the listener used by a service after Listen and before Serve.
 func (sm *ServerManager) WrapListener(name string, wrap func(net.Listener) net.Listener) {
 	sm.mu.Lock()
@@ -167,16 +198,21 @@ func (sm *ServerManager) Serve(ctx context.Context) error {
 	servers := append([]*managedServer(nil), sm.servers...)
 	sm.mu.Unlock()
 
-	errCh := make(chan error, len(servers))
+	errCh := make(chan error, 2*len(servers))
 	for _, s := range servers {
 		if s.listener == nil {
 			return fmt.Errorf("%s: Serve called before Listen", s.name)
 		}
-		go func(s *managedServer) {
-			if err := s.server.Serve(s.listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
-				errCh <- fmt.Errorf("%s: %w", s.name, err)
+		for _, ln := range []net.Listener{s.listener, s.containers} {
+			if ln == nil {
+				continue
 			}
-		}(s)
+			go func() {
+				if err := s.server.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+					errCh <- fmt.Errorf("%s: %w", s.name, err)
+				}
+			}()
+		}
 	}
 
 	var serveErr error

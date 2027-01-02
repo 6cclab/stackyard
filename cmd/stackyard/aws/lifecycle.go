@@ -94,6 +94,9 @@ func runStart(cmd *cobra.Command, configPath string) error {
 	if err := sm.Listen(); err != nil {
 		return fmt.Errorf("%w\nAnother program is using port %d. Stop it, or set \"port\" in %s or %s", err, cfg.Port, configPath, awslocal.EnvPort)
 	}
+	if err := containers.ListenForContainers(cmd.Context(), sm.ListenForContainers); err != nil {
+		fmt.Fprintf(out, "Warning: %v\n", err)
+	}
 	_, port, _ := net.SplitHostPort(sm.Addr(edgeName))
 	url := "http://" + net.JoinHostPort(cfg.Listen, port)
 	st.SetEndpoint(url)

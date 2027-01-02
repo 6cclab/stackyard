@@ -5,6 +5,7 @@ package awslocal
 // MCP server (in either binary) use these.
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/6cclab/stackyard/pkg/containers"
 	"github.com/6cclab/stackyard/pkg/local"
 )
 
@@ -75,6 +77,24 @@ func ResetTargets(stateDir, account string) (dirs []string, what string, err err
 
 // ErrRunning is why Reset refuses: services hold the state open.
 var ErrRunning = errors.New("aws-local is running")
+
+// RemoveLeftovers deletes the Docker volumes that hold the disks of the EC2
+// instances a reset deleted, and any containers a killed aws-local left
+// running. Call it after Reset. Without Docker there are none.
+func RemoveLeftovers(ctx context.Context, d *containers.Docker, stateDir, account string) error {
+	if d.Available(ctx) != nil {
+		return nil
+	}
+	labels := map[string]string{containers.LabelState: local.StateKey(stateDir)}
+	if account != "" { // only EC2's are labelled with their account
+		labels[AccountLabel] = account
+	}
+	return errors.Join(d.StopAll(ctx, labels), d.RemoveVolumes(ctx, labels))
+}
+
+// AccountLabel is the Docker label that names the account a container or a
+// volume belongs to.
+const AccountLabel = "aws-local.account"
 
 // Reset deletes the state of one account, or of every account when account
 // is "". It refuses while aws-local runs. It says what it did, in a

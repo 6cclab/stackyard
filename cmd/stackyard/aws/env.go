@@ -9,6 +9,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/6cclab/stackyard/pkg/aws/awslocal"
+	"github.com/6cclab/stackyard/pkg/containers"
 )
 
 func newEnvCmd(configPath *string) *cobra.Command {
@@ -128,6 +129,10 @@ IAM issued. The config file is kept. This can't be undone. Stop aws-local first.
 				}
 			}
 			if len(present) == 0 {
+				// No state is left that could use them.
+				if err := awslocal.RemoveLeftovers(cmd.Context(), &containers.Docker{}, cfg.StateDir, account); err != nil {
+					return err
+				}
 				fmt.Fprintf(out, "Nothing to delete: %s has no stored state.\n", what)
 				return nil
 			}
@@ -139,7 +144,7 @@ IAM issued. The config file is kept. This can't be undone. Stop aws-local first.
 				return err
 			}
 			fmt.Fprintln(out, msg)
-			return nil
+			return awslocal.RemoveLeftovers(cmd.Context(), &containers.Docker{}, cfg.StateDir, account)
 		},
 	}
 	cmd.Flags().StringVar(&account, "account", "", "delete only this account's state")

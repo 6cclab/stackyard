@@ -16,6 +16,7 @@ import (
 	sqladmin "google.golang.org/api/sqladmin/v1beta4"
 
 	"github.com/6cclab/stackyard/pkg/containers"
+	"github.com/6cclab/stackyard/pkg/containers/containerstest"
 )
 
 // These tests run real PostgreSQL and MySQL servers in Docker. They pull
@@ -27,6 +28,12 @@ func dockerTest(t *testing.T) {
 	}
 }
 
+// removeSockets deletes the service's socket volume when the test ends.
+func removeSockets(t *testing.T, svc *Service) {
+	t.Helper()
+	containerstest.RemoveVolumes(t, svc.stateKey, containers.CloudSQLVolume(svc.stateKey))
+}
+
 // realEnv is a Service with the real runtime and real connections.
 func realEnv(t *testing.T, dir string) (*Service, *sqladmin.Service) {
 	t.Helper()
@@ -34,6 +41,7 @@ func realEnv(t *testing.T, dir string) (*Service, *sqladmin.Service) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	removeSockets(t, svc)
 	h, err := svc.Handler()
 	if err != nil {
 		t.Fatal(err)

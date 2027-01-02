@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -137,5 +138,45 @@ func TestStartPassesAnInterruptOn(t *testing.T) {
 func TestStartWithNoClouds(t *testing.T) {
 	if err := startClouds("unused", nil, &bytes.Buffer{}, &bytes.Buffer{}); err == nil {
 		t.Error("no error with no clouds turned on")
+	}
+}
+
+// Stopping one cloud of a `stackyard start` stops the rest, and stop says so
+// instead of calling them not running.
+func TestStopReportsCloudsThatStopTogether(t *testing.T) {
+	pid := os.Getpid() // a live process, as a cloud that's shutting down is
+	type state struct {
+		rs      *local.RunState
+		answers bool
+	}
+	up, closing, gone := state{&local.RunState{PID: pid}, true}, state{&local.RunState{PID: pid}, false}, state{}
+	for _, c := range []struct {
+		name    string
+		aws     []state // as stop sees it, before and after gcp stops
+		stopped []string
+		want    string
+	}{
+		{"already gone", []state{up, gone}, []string{"gcp"}, fmt.Sprintf("Stopped aws-local (pid %d).\n", pid)},
+		{"still closing", []state{up, closing, closing, gone}, []string{"gcp"}, fmt.Sprintf("Stopped aws-local (pid %d).\n", pid)},
+		{"started on its own", []state{up, up}, []string{"gcp", "aws"}, ""},
+		{"wasn't running", []state{gone, gone}, []string{"gcp", "aws"}, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var out strings.Builder
+			var stopped []string
+			err := stopClouds([]string{"gcp", "aws"}, func(cloud string) (*local.RunState, bool) {
+				if cloud == "gcp" {
+					return up.rs, true
+				}
+				s := c.aws[0]
+				if len(c.aws) > 1 {
+					c.aws = c.aws[1:]
+				}
+				return s.rs, s.answers
+			}, func(cloud string) error { stopped = append(stopped, cloud); return nil }, &out)
+			if err != nil || !slices.Equal(stopped, c.stopped) || out.String() != c.want {
+				t.Errorf("stopped %v, said %q, %v; want %v, %q", stopped, out.String(), err, c.stopped, c.want)
+			}
+		})
 	}
 }

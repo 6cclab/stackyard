@@ -10,9 +10,11 @@ import (
 	"net/url"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/6cclab/stackyard/pkg/aws/awslocal"
 	"github.com/6cclab/stackyard/pkg/console"
+	"github.com/6cclab/stackyard/pkg/containers"
 	"github.com/6cclab/stackyard/pkg/local"
 )
 
@@ -279,5 +281,11 @@ func (a *AWS) Reset(account string) (string, error) {
 	if account == "" {
 		account = awslocal.DefaultAccount
 	}
-	return awslocal.Reset(cfg.StateDir, account)
+	msg, err := awslocal.Reset(cfg.StateDir, account)
+	if err != nil {
+		return "", err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	return msg, awslocal.RemoveLeftovers(ctx, &containers.Docker{}, cfg.StateDir, account)
 }

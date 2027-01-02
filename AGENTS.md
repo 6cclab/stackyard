@@ -59,9 +59,10 @@ On Colima, run the tests with `TMPDIR` under your home folder (`TMPDIR=~/.cache/
 Colima shares only the home folder with its VM, so an emulator container can't write a test's state under
 `/var/folders` and exits (BigQuery's says `permission denied`).
 
-No CI job runs `go test` or the web tests. `.github/workflows/acceptance.yml` runs only the IaC
-acceptance test (nightly, and on pull requests that touch examples or the Terraform glue). Your
-local run is the only check, so run it.
+CI runs gofmt (Go 1.27), vet, `go test ./...`, vitest, the web build and the Playwright specs on every pull
+request (`.github/workflows/tests.yml`), and the IaC acceptance test nightly and on pull requests that
+touch examples or the Terraform glue (`.github/workflows/acceptance.yml`). Nothing in CI runs the
+Docker tests (`STACKYARD_DOCKER_TESTS`): your local run is their only check.
 
 ## Rules the code depends on
 

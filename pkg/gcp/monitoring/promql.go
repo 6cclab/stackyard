@@ -78,6 +78,7 @@ type promPoint struct {
 }
 
 func (p promPoint) T() int64                      { return p.t }
+func (p promPoint) ST() int64                     { return 0 } // no start time
 func (p promPoint) F() float64                    { return p.v }
 func (p promPoint) H() *histogram.Histogram       { return nil }
 func (p promPoint) FH() *histogram.FloatHistogram { return p.h }
@@ -320,7 +321,7 @@ func (s *Service) prometheusRequest(r *http.Request, project, method string) (an
 	defer q.Close()
 	var selectors [][]*labels.Matcher
 	for _, expr := range r.Form["match[]"] {
-		matchers, err := parser.ParseMetricSelector(expr)
+		matchers, err := parser.NewParser(parser.Options{}).ParseMetricSelector(expr)
 		if err != nil {
 			return nil, err
 		}

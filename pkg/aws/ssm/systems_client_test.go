@@ -24,6 +24,7 @@ import (
 	"github.com/6cclab/stackyard/pkg/aws/stack"
 	"github.com/6cclab/stackyard/pkg/containers"
 	"github.com/6cclab/stackyard/pkg/containers/containerstest"
+	"github.com/6cclab/stackyard/pkg/local"
 )
 
 type systemsEnv struct {
@@ -39,6 +40,9 @@ func systems(t *testing.T, vm containers.Runtime, enforcement string) systemsEnv
 	cfg.StateDir, cfg.IAMEnforcement = t.TempDir(), enforcement
 	cfg.EC2.InstanceContainers = "on"
 	clk := awstest.NewClock()
+	if _, ok := vm.(*containers.Docker); ok {
+		containerstest.RemoveVolumes(t, local.StateKey(cfg.StateDir))
+	}
 	st := mustSSM(stack.Open(cfg, stack.Options{Runtime: vm, Now: clk.Now}))(t)
 	t.Cleanup(func() {
 		if err := st.Close(); err != nil {

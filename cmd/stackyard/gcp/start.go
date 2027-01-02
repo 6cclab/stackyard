@@ -1037,6 +1037,9 @@ func runStart(cmd *cobra.Command, configPath string, ops *stackOps) error {
 		}
 		return err
 	}
+	if err := containers.ListenForContainers(cmd.Context(), sm.ListenForContainers); err != nil {
+		fmt.Fprintf(out, "Warning: %v\n", err)
+	}
 
 	// Cloud DNS shares its API port with TCP and UDP queries.
 	if cfg.Services["dns"].Enabled {
