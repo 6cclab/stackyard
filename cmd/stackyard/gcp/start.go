@@ -1,12 +1,10 @@
 package gcp
 
 import (
-	"cloud.google.com/go/run/apiv2/runpb"
 	"context"
 	"crypto/rand"
 	"errors"
 	"fmt"
-	"google.golang.org/genproto/googleapis/api/monitoredres"
 	"net"
 	"net/http"
 	"os"
@@ -16,6 +14,9 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"cloud.google.com/go/run/apiv2/runpb"
+	"google.golang.org/genproto/googleapis/api/monitoredres"
 
 	"github.com/spf13/cobra"
 
@@ -346,9 +347,9 @@ func runStart(cmd *cobra.Command, configPath string, ops *stackOps) error {
 		PubSub:       ps,
 		Firestore:    fsTriggers,
 		Secrets:      secrets,
-		ContainerEnv: serviceContainerEnv,
-		Logs:         logWriter,
-		WrapAPI:      enforce.api("cloudfunctions"),
+		ContainerEnv: serviceContainerEnv, CallAsAccount: enforce.on,
+		Logs:    logWriter,
+		WrapAPI: enforce.api("cloudfunctions"),
 	})
 	if err != nil {
 		return fmt.Errorf("open Cloud Run functions state: %w", err)
@@ -403,6 +404,7 @@ func runStart(cmd *cobra.Command, configPath string, ops *stackOps) error {
 		Runtime:           docker,
 		Secrets:           secrets,
 		ContainerEnv:      serviceContainerEnv,
+		CallAsAccount:     enforce.on,
 		Logs:              logWriter,
 	}
 	if cfg.Services["functions"].Enabled {
@@ -1020,7 +1022,7 @@ func runStart(cmd *cobra.Command, configPath string, ops *stackOps) error {
 		default:
 			h = gcplocal.OneVersion(h)
 		}
-		sm.Register(name, sc.Addr(), audit.Wrap(h))
+		sm.Register(name, sc.Addr(), iamcheck.WithCallers(audit.Wrap(h)))
 		started = append(started, name)
 	}
 	sm.OnShutdown("pubsub", ps.EndRequests)

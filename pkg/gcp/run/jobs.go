@@ -701,9 +701,10 @@ func (s *Service) attemptTask(ctx context.Context, n jobName, execution string, 
 	labels["gcp-local.execution"] = execution
 	group := containerGroup{
 		containers: t.Containers, volumes: volumes, foreground: 0,
+		hosts: s.callerHosts(n.Project, t.ServiceAccount),
 		spec: func(ctx context.Context, i int) (containers.Container, error) {
 			c := t.Containers[i]
-			env, err := s.containerEnv(ctx, n.Project, c)
+			env, err := s.containerEnv(ctx, n.Project, t.ServiceAccount, c)
 			if err != nil {
 				return containers.Container{}, err
 			}

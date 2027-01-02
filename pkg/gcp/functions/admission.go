@@ -53,12 +53,12 @@ func (s *Service) instanceRequest(n functionName, rec *record) containers.Reques
 		MaxInstances: int(sc.GetMaxInstanceCount()),
 		MinInstances: int(sc.GetMinInstanceCount()),
 		Container: func(ctx context.Context) (containers.Container, error) {
-			env, err := s.containerEnv(ctx, n, rec.fn)
+			env, hosts, err := s.containerEnv(ctx, n, rec.fn)
 			if err != nil {
 				return containers.Container{}, err
 			}
 			c := containers.Container{
-				Image: rec.image, Name: containerName(s.stateKey, n), Env: env,
+				Image: rec.image, Name: containerName(s.stateKey, n), Env: env, Hosts: hosts,
 				Labels:   map[string]string{containers.LabelState: s.stateKey, containers.LabelKind: containers.KindFunction, "gcp-local.function": n.String()},
 				Platform: "linux/amd64", // the buildpacks builder only makes amd64 images
 				Memory:   memory, CPUs: cpus,

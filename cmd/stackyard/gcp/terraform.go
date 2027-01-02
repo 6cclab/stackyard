@@ -87,18 +87,12 @@ func runTerraform(cmd *cobra.Command, binary, display string, args []string) err
 		return err
 	}
 
-	configPath, _ := cmd.Flags().GetString("config")
-	cfg, err := gcplocal.LoadConfig(configPath)
-	if err != nil {
-		return err
-	}
-	token := "gcp-local"
-	if cfg.IAM.Enforce {
-		// Terraform runs as the project's owner unless told to be someone else.
-		token = iamcheck.AdminToken
-		if v := os.Getenv(envTerraformToken); v != "" {
-			token = v
-		}
+	// Terraform runs as the project's owner unless told to be someone else.
+	// Whether IAM is enforced is up to the gcp-local that runs, which may have
+	// been started with a setting this shell doesn't have.
+	token := iamcheck.AdminToken
+	if v := os.Getenv(envTerraformToken); v != "" {
+		token = v
 	}
 
 	overridePath := filepath.Join(dir, iac.OverrideFile)

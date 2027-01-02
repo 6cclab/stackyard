@@ -11,13 +11,14 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"github.com/6cclab/stackyard/pkg/gcp/oidc"
 	"io"
 	"math/rand/v2"
 	"net/http"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/6cclab/stackyard/pkg/gcp/oidc"
 
 	"cloud.google.com/go/iam/apiv1/iampb"
 	"cloud.google.com/go/longrunning/autogen/longrunningpb"
@@ -112,6 +113,9 @@ type Options struct {
 	// ContainerEnv is added to every container's environment: where
 	// gcp-local's services are, as seen from a container.
 	ContainerEnv map[string]string
+	// CallAsAccount has containers call gcp-local's services as their service
+	// account, for when it enforces IAM.
+	CallAsAccount bool
 	// Now is the clock; nil means time.Now.
 	Now func() time.Time
 	// ColdStart caps how long a request waits for a new container to listen.

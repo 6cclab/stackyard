@@ -92,6 +92,7 @@ func (s *Service) startInstance(ctx context.Context, n serviceName, svc *runpb.S
 	group := containerGroup{
 		containers: svc.Template.Containers, volumes: svc.Template.Volumes,
 		port: containerPort(svc), foreground: -1,
+		hosts: s.callerHosts(n.Project, svc.Template.ServiceAccount),
 		spec: func(ctx context.Context, i int) (containers.Container, error) {
 			return s.container(ctx, n, svc, rev, i)
 		},
@@ -105,6 +106,7 @@ type containerGroup struct {
 	volumes    []*runpb.Volume
 	port       string
 	foreground int
+	hosts      []string // more names for this machine
 	run        func(context.Context, containers.Container) error
 	spec       func(context.Context, int) (containers.Container, error)
 	restart    func(string)
@@ -159,7 +161,7 @@ func (s *Service) startGroup(ctx context.Context, n serviceName, name string, la
 		}
 		addr, err = s.opts.Runtime.Start(ctx, containers.Container{
 			Name: namespace, Image: "rancher/mirrored-pause:3.10.2", Port: port,
-			ExtraPorts: extraProbePorts(cs, port), Labels: labels, Unpublished: port == "",
+			ExtraPorts: extraProbePorts(cs, port), Labels: labels, Unpublished: port == "", Hosts: group.hosts,
 		})
 		if err != nil {
 			return "", nil, err
@@ -179,6 +181,7 @@ func (s *Service) startGroup(ctx context.Context, n serviceName, name string, la
 		}
 		spec.Name, spec.Labels = fmt.Sprintf("%s-%d", name, i), maps.Clone(labels)
 		spec.Unpublished = port == ""
+		spec.Hosts = group.hosts
 		spec.Mounts = make(map[string]string)
 		for _, m := range c.VolumeMounts {
 			vol := mounts[m.Name]
@@ -430,7 +433,8 @@ func (s *Service) warmRevisions() []containers.Request {
 
 func revisionTemplate(rev *runpb.Revision) *runpb.Service {
 	return &runpb.Service{Template: &runpb.RevisionTemplate{
-		Containers: rev.Containers, Volumes: rev.Volumes, Timeout: rev.Timeout,
+		ServiceAccount: rev.ServiceAccount,
+		Containers:     rev.Containers, Volumes: rev.Volumes, Timeout: rev.Timeout,
 		Scaling: rev.Scaling, MaxInstanceRequestConcurrency: rev.MaxInstanceRequestConcurrency,
 	}}
 }

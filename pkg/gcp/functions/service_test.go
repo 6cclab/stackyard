@@ -721,3 +721,19 @@ func TestDecodeLegacyTrigger(t *testing.T) {
 		t.Errorf("round trip: %+v", round)
 	}
 }
+
+// With IAM enforced, a function calls Cloud Storage at an address that stands
+// for its service account.
+func TestFunctionCallsAsItsAccount(t *testing.T) {
+	e := newEnvWith(t, func(_ string, o *Options) { o.CallAsAccount = true })
+	f := httpFunction(e.upload(map[string]string{"index.js": "exports.hello = () => {}"}))
+	f.ServiceConfig.ServiceAccountEmail = "orders@my-project.iam.gserviceaccount.com"
+	e.deploy("hello", f)
+	const host = "orders.at.my-project.iam.gserviceaccount.com.caller.gcp-local.internal"
+	if _, got := e.call("GET", "/my-project/europe-west1/hello", ""); got.Env["STORAGE_EMULATOR_HOST"] != host+":9001" {
+		t.Errorf("Cloud Storage at %s, want %s", got.Env["STORAGE_EMULATOR_HOST"], host)
+	}
+	if hosts := e.rt.Started[0].Hosts; len(hosts) != 1 || hosts[0] != host {
+		t.Errorf("hosts %v, want %s", hosts, host)
+	}
+}
