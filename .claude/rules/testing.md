@@ -21,8 +21,9 @@ On top of `~/.claude/rules/testing.md`. What this repo already has, so you don't
   small clock type in their tests (`pkg/gcp/kms/service_test.go`); aws uses `awstest.Clock`.
 - **Ports.** gcp-local tests take `testPortBase(slot)`: 20000 + 1000 × `TEST_PORT_OFFSET` + 200 per slot
   (offsets 45 to 54 use 10000 and up). aws-local tests take free ports (`AWS_LOCAL_PORT=0`). Playwright
-  uses 40000 + 1000 × offset, aws-local 800 above that, github-local 900 above
-  (`web/e2e/setup.ts`). A stack left running from an earlier test holds those ports: stop it
+  uses 12000 + 1000 × offset (0 to 7), aws-local 800 above that, github-local 900 above
+  (`web/e2e/setup.ts`). Keep fixed ports below 32768: Linux takes the ones above for outgoing
+  connections, macOS from 49152. A stack left running from an earlier test holds those ports: stop it
   (`lsof -nP -iTCP -sTCP:LISTEN`) rather than moving to another offset and leaving it.
 - **Gated tests.** A test that needs Docker starts with
   `if os.Getenv("STACKYARD_DOCKER_TESTS") != "1" { t.Skip(...) }` and lives in `*_docker_test.go`. Run
@@ -34,5 +35,5 @@ On top of `~/.claude/rules/testing.md`. What this repo already has, so you don't
   component moves into `web/src/lib/` and is tested there. Playwright's global setup builds all three
   binaries and starts real stacks, so run one spec at a time while working
   (`npx playwright test e2e/aws.spec.ts`) and the whole suite once at the end.
-- **Two copies of one suite need two offsets.** Go and Playwright ranges don't overlap, but two Go
+- **Two copies of one suite need two offsets.** Go and Playwright ranges don't overlap below Go offset 47, but two Go
   runs, or two Playwright runs, on one offset do; give each its own `TEST_PORT_OFFSET`.
