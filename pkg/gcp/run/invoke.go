@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"strconv"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/6cclab/stackyard/pkg/containers"
 	"github.com/6cclab/stackyard/pkg/gcp/gcplocal"
+	"github.com/6cclab/stackyard/pkg/gcp/iamcheck"
 	"github.com/6cclab/stackyard/pkg/gcp/logging"
 )
 
@@ -155,7 +157,7 @@ func (s *Service) invoke(w http.ResponseWriter, r *http.Request, n serviceName, 
 // addresses, and its variables, secrets read from Secret Manager.
 func (s *Service) container(ctx context.Context, n serviceName, svc *runpb.Service, revision string, index int) (containers.Container, error) {
 	c := svc.Template.Containers[index]
-	env, err := s.containerEnv(ctx, n.Project, c)
+	env, err := s.containerEnv(ctx, n.Project, svc.Template.ServiceAccount, c)
 	if err != nil {
 		return containers.Container{}, err
 	}
@@ -199,11 +201,12 @@ func remoteIP(r *http.Request) string {
 
 // containerEnv is a container's environment: gcp-local's service
 // addresses, then its variables, with secrets read from Secret Manager.
-func (s *Service) containerEnv(ctx context.Context, project string, c *runpb.Container) (map[string]string, error) {
+func (s *Service) containerEnv(ctx context.Context, project, account string, c *runpb.Container) (map[string]string, error) {
 	env := map[string]string{}
 	for k, v := range s.opts.ContainerEnv {
 		env[k] = v
 	}
+	s.callAs(env, project, account)
 	for _, e := range c.Env {
 		ref := e.GetValueSource().GetSecretKeyRef()
 		if ref == nil {
@@ -217,6 +220,24 @@ func (s *Service) containerEnv(ctx context.Context, project string, c *runpb.Con
 		env[e.Name] = string(data)
 	}
 	return env, nil
+}
+
+// callAs has a container with this environment call gcp-local's services as
+// its service account, and returns the host names that needs.
+func (s *Service) callAs(env map[string]string, project, account string) []string {
+	if !s.opts.CallAsAccount {
+		return nil
+	}
+	account = account[strings.LastIndex(account, "/")+1:] // it may be projects/P/serviceAccounts/EMAIL
+	if account == "" {
+		account = computeServiceAccount(project)
+	}
+	return iamcheck.CallAs(env, account)
+}
+
+// callerHosts are the host names the containers that run as account need.
+func (s *Service) callerHosts(project, account string) []string {
+	return s.callAs(maps.Clone(s.opts.ContainerEnv), project, account)
 }
 
 func (s *Service) readSecret(ctx context.Context, project, name, version string) ([]byte, error) {

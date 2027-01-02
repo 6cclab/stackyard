@@ -4,6 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
 	"github.com/6cclab/stackyard/pkg/containers"
 	"github.com/6cclab/stackyard/pkg/gcp/events"
 	"github.com/6cclab/stackyard/pkg/gcp/firestore"
@@ -11,12 +18,6 @@ import (
 	"github.com/6cclab/stackyard/pkg/gcp/iamcheck"
 	"github.com/6cclab/stackyard/pkg/gcp/logging"
 	"github.com/6cclab/stackyard/pkg/gcp/run"
-	"io"
-	"net"
-	"net/http"
-	"strconv"
-	"strings"
-	"time"
 
 	"cloud.google.com/go/functions/apiv2/functionspb"
 	"cloud.google.com/go/run/apiv2/runpb"
@@ -345,18 +346,26 @@ func firstMessage(f *functionspb.Function) string {
 
 // containerEnv is a function's environment: what Cloud Run sets, gcp-local's
 // service addresses, the function's own variables, and its secrets.
-func (s *Service) containerEnv(ctx context.Context, n functionName, f *functionspb.Function) (map[string]string, error) {
-	env := map[string]string{}
+// The host names are more that the container needs for this machine.
+func (s *Service) containerEnv(ctx context.Context, n functionName, f *functionspb.Function) (env map[string]string, hosts []string, err error) {
+	env = map[string]string{}
 	for k, v := range s.opts.ContainerEnv {
 		env[k] = v
 	}
 	sc := f.GetServiceConfig()
+	if s.opts.CallAsAccount {
+		account := sc.GetServiceAccountEmail()
+		if account == "" {
+			account = computeServiceAccount(n.Project)
+		}
+		hosts = iamcheck.CallAs(env, account)
+	}
 	for k, v := range sc.GetEnvironmentVariables() {
 		env[k] = v
 	}
 	for _, sv := range sc.GetSecretEnvironmentVariables() {
 		if s.opts.Secrets == nil {
-			return nil, fmt.Errorf("Secret Manager isn't running, so secret %s can't be read", sv.Secret)
+			return nil, nil, fmt.Errorf("Secret Manager isn't running, so secret %s can't be read", sv.Secret)
 		}
 		project := sv.ProjectId
 		if project == "" {
@@ -370,7 +379,7 @@ func (s *Service) containerEnv(ctx context.Context, n functionName, f *functions
 			Name: "projects/" + project + "/secrets/" + sv.Secret + "/versions/" + version,
 		})
 		if err != nil {
-			return nil, fmt.Errorf("secret %s (for %s) can't be read: %v", sv.Secret, sv.Key, status.Convert(err).Message())
+			return nil, nil, fmt.Errorf("secret %s (for %s) can't be read: %v", sv.Secret, sv.Key, status.Convert(err).Message())
 		}
 		env[sv.Key] = string(res.GetPayload().GetData())
 	}
@@ -386,5 +395,5 @@ func (s *Service) containerEnv(ctx context.Context, n functionName, f *functions
 	env["FUNCTION_TARGET"] = f.GetBuildConfig().GetEntryPoint()
 	env["FUNCTION_SIGNATURE_TYPE"] = signatureType(f)
 	env["GOOGLE_CLOUD_PROJECT"] = n.Project
-	return env, nil
+	return env, hosts, nil
 }

@@ -124,6 +124,9 @@ type Options struct {
 	// ContainerEnv is added to every function's environment: where
 	// gcp-local's services are, as seen from a container.
 	ContainerEnv map[string]string
+	// CallAsAccount has functions call gcp-local's services as their service
+	// account, for when it enforces IAM.
+	CallAsAccount bool
 	// Now is the clock; nil means time.Now.
 	Now func() time.Time
 	// WrapAPI wraps the Admin API (gRPC, and REST under /v2/), which gcp-local

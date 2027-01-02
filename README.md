@@ -2212,6 +2212,14 @@ GKE clusters and node pools, and Eventarc triggers. A caller without it gets `40
 'iam.serviceAccounts.actAs' denied on service account ..."). Updates are checked whenever they carry
 the account, as Cloud Run's are.
 
+**Containers call as their service account.** With enforcement on, Cloud Run services, jobs, worker
+pools and functions reach gcp-local's services as the service account they run as (the Compute Engine
+default account if none is set), so a role it lacks fails as it would in Google Cloud. Your code
+doesn't change: the client libraries that read an emulator variable (`PUBSUB_EMULATOR_HOST`,
+`FIRESTORE_EMULATOR_HOST` and the like) get an address that stands for the account. There's no
+metadata server in these containers, so a client you point at a port yourself, such as Secret
+Manager's, still has to send a token.
+
 Callers say who they are with a bearer token:
 
 - `gcp-local:user:ana@example.com` or `gcp-local:serviceAccount:ci@my-project.iam.gserviceaccount.com`:

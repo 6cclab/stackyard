@@ -321,13 +321,13 @@ func (s *Service) reconcileWorker(ctx context.Context, db *sql.DB, n serviceName
 		if err != nil {
 			return err
 		}
-		svc := &runpb.Service{Template: &runpb.RevisionTemplate{Containers: t.Containers}}
+		svc := &runpb.Service{Template: &runpb.RevisionTemplate{Containers: t.Containers, ServiceAccount: t.ServiceAccount}}
 		labels := s.containerLabels()
 		labels["gcp-local.workerPool"], labels["gcp-local.revision"] = p.Name, key
 		for len(s.workers[key]) < count {
 			name := "gcp-local-worker-" + s.stateKey + "-" + n.ID + "-" + randomUUID()
 			instance := workerInstance{}
-			group := containerGroup{containers: t.Containers, volumes: t.Volumes, foreground: -1, started: func(name string) {
+			group := containerGroup{containers: t.Containers, volumes: t.Volumes, foreground: -1, hosts: s.callerHosts(n.Project, t.ServiceAccount), started: func(name string) {
 				instance.names = append(instance.names, name)
 			}, spec: func(ctx context.Context, i int) (containers.Container, error) {
 				c, err := s.container(ctx, n, svc, key, i)

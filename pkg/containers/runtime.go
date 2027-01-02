@@ -72,6 +72,8 @@ type Container struct {
 	Privileged bool
 	// Network joins a user-defined Docker network when set.
 	Network string
+	// Hosts are more names for this machine, besides host.docker.internal.
+	Hosts []string
 	// ExtraPorts are more container ports to publish, for a container that
 	// serves more than one (HostPort finds each).
 	ExtraPorts []string
@@ -338,6 +340,9 @@ func containerArgs(c Container) []string {
 	// Docker inherits the network owner's hosts file in container mode.
 	if !strings.HasPrefix(c.Network, "container:") {
 		args = append(args, "--add-host", "host.docker.internal:host-gateway", "--add-host", HostName+":host-gateway")
+		for _, host := range c.Hosts {
+			args = append(args, "--add-host", host+":host-gateway")
+		}
 	}
 	if c.Memory > 0 {
 		args = append(args, "--memory", strconv.FormatInt(c.Memory, 10))
