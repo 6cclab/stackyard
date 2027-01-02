@@ -359,6 +359,7 @@ func (s *Service) containerSpec(ctx context.Context, c protocol.Caller, task *ta
 		}
 		env[entry.str("name")] = value
 	}
+	containers.ReachHost(env, s.endpoint())
 	env["AWS_REGION"], env["AWS_DEFAULT_REGION"] = c.Region, c.Region
 	env["AWS_EC2_METADATA_DISABLED"] = "true"
 	endpoint := dockerEndpoint(s.endpoint())

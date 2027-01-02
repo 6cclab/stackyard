@@ -340,6 +340,7 @@ func (s *Service) container(ctx context.Context, ref functionRef, cfg doc, key, 
 			env[k] = str
 		}
 	}
+	containers.ReachHost(env, endpoint)
 	delete(env, "AWS_SESSION_TOKEN")
 	for k, v := range map[string]string{
 		"AWS_LAMBDA_FUNCTION_NAME": ref.name, "AWS_LAMBDA_FUNCTION_VERSION": version,

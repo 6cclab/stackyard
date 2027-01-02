@@ -245,6 +245,7 @@ func TestClientInvoke(t *testing.T) {
 	created := must[*sdk.CreateFunctionOutput](t)(c.CreateFunction(ctx, &sdk.CreateFunctionInput{
 		FunctionName: name, Role: aws.String(role), PackageType: types.PackageTypeImage, Code: &types.FunctionCode{ImageUri: aws.String("worker:test")},
 		ImageConfig: &types.ImageConfig{Command: []string{"main.handler"}},
+		Environment: &types.Environment{Variables: map[string]string{"QUEUE_URL": "http://localhost:4566/000000000000/jobs"}},
 	}))
 	dry := must[*sdk.InvokeOutput](t)(c.Invoke(ctx, &sdk.InvokeInput{FunctionName: name, InvocationType: types.InvocationTypeDryRun}))
 	if dry.StatusCode != 204 || len(fake.Started) != 0 {
@@ -255,7 +256,8 @@ func TestClientInvoke(t *testing.T) {
 	if string(out.Payload) != `{"value":1}` || out.StatusCode != 200 || aws.ToString(out.ExecutedVersion) != "$LATEST" || len(log) != 4096 || !bytes.HasSuffix(log, []byte(" END\n")) {
 		t.Fatalf("invoke = %+v, log size %d", out, len(log))
 	}
-	if got := fake.Started[0]; got.Image != "worker:test" || got.Args[0] != "main.handler" || got.Env["AWS_ENDPOINT_URL"] != "http://host.docker.internal:4566" {
+	if got := fake.Started[0]; got.Image != "worker:test" || got.Args[0] != "main.handler" || got.Env["AWS_ENDPOINT_URL"] != "http://host.docker.internal:4566" ||
+		got.Env["QUEUE_URL"] != "http://host.docker.internal:4566/000000000000/jobs" {
 		t.Fatalf("container = %+v", got)
 	}
 	failure := must[*sdk.InvokeOutput](t)(c.Invoke(ctx, &sdk.InvokeInput{FunctionName: name, Payload: []byte(`"error"`)}))
