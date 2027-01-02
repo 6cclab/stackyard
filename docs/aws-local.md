@@ -633,16 +633,18 @@ Run `eval "$(stackyard aws env)"` in your shell to point the AWS CLI at the loca
 ```sh
 uri=$(aws ecr create-repository --repository-name team/app --query repository.repositoryUri --output text)
 aws ecr get-login-password | docker login --username AWS --password-stdin localhost:4566
-docker tag my-image:latest "$uri:latest"
-docker push "$uri:latest"
-docker pull "$uri:latest"
+docker tag my-image:latest "${uri}:latest"
+docker push "${uri}:latest"
+docker pull "${uri}:latest"
 ```
 
 The repository URI includes the account and region, for example
 `localhost:4566/000000000000/us-east-1/team/app`. You can use
 `localhost:4566/team/app` for the default account and region. Use the returned URI as Lambda's
 `ImageUri`, with a tag or digest. For a different edge port, use that port for `docker login` too.
-Docker trusts plain HTTP on localhost, so no daemon configuration is needed. The local registry
+Docker trusts plain HTTP on localhost, so no daemon configuration is needed, unless yours lists
+`insecure-registries`: from Docker 29.10 add `localhost:4566` to that list, or `docker login` and
+`docker push` fail with `server gave HTTP response to HTTPS client`. The local registry
 accepts Basic authentication or anonymous access.
 
 The Docker Registry API shares the edge with S3. An anonymous path-style S3 read of a bucket named

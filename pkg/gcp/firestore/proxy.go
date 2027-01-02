@@ -67,6 +67,9 @@ func (s *Service) Handler() (http.Handler, error) {
 			if auth := s.emulatorAuth(pr.In); auth != "" {
 				pr.Out.Header.Set("Authorization", auth)
 			}
+			if pr.In.URL.Path == webListen {
+				pr.Out.Header.Set("Accept-Encoding", "identity") // webRefusals reads the answer
+			}
 		},
 		Transport: roundTripper(func(r *http.Request) (*http.Response, error) {
 			t := h1
@@ -85,6 +88,9 @@ func (s *Service) Handler() (http.Handler, error) {
 		FlushInterval: -1, // stream listener and query responses as they come
 		ModifyResponse: func(res *http.Response) error {
 			s.recordWriteResult(res)
+			if res.Request.URL.Path == webListen {
+				res.Body = &webRefusals{ReadCloser: res.Body}
+			}
 			gcplocal.GRPCTrailersOnly(res)
 			return nil
 		},
@@ -121,6 +127,12 @@ func (s *Service) Handler() (http.Handler, error) {
 		if err != nil {
 			fail(w, req, err)
 			return
+		}
+		if req.URL.Path == webListen {
+			if err := s.refuseWebQueries(req); err != nil {
+				fail(w, req, status.Error(codes.InvalidArgument, err.Error()))
+				return
+			}
 		}
 		ctx, cancel := context.WithTimeout(req.Context(), startWait)
 		addr, err := s.wait(ctx)
@@ -187,8 +199,12 @@ var readMethods = map[string]bool{
 
 // requestDatabase reads which database (projects/P/databases/D) a request
 // is for, and whether it may write. Client libraries name the database in
-// the google-cloud-resource-prefix header; REST paths name it.
+// the google-cloud-resource-prefix header; REST paths name it; browsers put
+// it in the query string.
 func requestDatabase(r *http.Request) (database string, write bool) {
+	if db, ok := webChannelDatabase(r); ok {
+		return db, r.URL.Path == webWrite && r.Method == http.MethodPost
+	}
 	if isGRPC(r) {
 		method := r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]
 		write = !readMethods[method]

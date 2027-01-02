@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"strings"
 	"sync/atomic"
@@ -127,6 +129,7 @@ func TestDockerAdminData(t *testing.T) {
 	if _, err := listen(); status.Code(err) != codes.FailedPrecondition || !strings.Contains(err.Error(), "create_composite=") {
 		t.Fatalf("listener without index: %v", err)
 	}
+	webListenRefused(t, srv.URL, source)
 	const group = source + "/collectionGroups/orders"
 	o, err := a.UpdateField(ctx, &adminpb.UpdateFieldRequest{Field: &adminpb.Field{
 		Name: group + "/fields/status", IndexConfig: &adminpb.Field_IndexConfig{},
@@ -354,4 +357,52 @@ func TestDockerAdminData(t *testing.T) {
 	s, srv = start()
 	checkDenied(srv, source)
 	checkDenied(srv, destination)
+}
+
+// webListenRefused listens as a browser does, with a query that needs a
+// missing index. The refusal is the emulator's own, reworded: this fails if
+// a new emulator image words it differently (see webchannel.go).
+func webListenRefused(t *testing.T, base, database string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute) // only for a hang: the answer stays open
+	defer cancel()
+	channel := base + webListen + "?VER=8&CVER=22&t=1&database=" + url.QueryEscape(database)
+	target := fmt.Sprintf(`{"database":%q,"addTarget":{"query":{"structuredQuery":{"from":[{"collectionId":"orders"}],`+
+		`"where":{"fieldFilter":{"field":{"fieldPath":"status"},"op":"EQUAL","value":{"stringValue":"open"}}},`+
+		`"orderBy":[{"field":{"fieldPath":"total"},"direction":"DESCENDING"}]},"parent":%q},"targetId":2}}`, database, database+"/documents")
+	post, err := http.Post(channel+"&RID=1", "application/x-www-form-urlencoded", strings.NewReader("count=1&ofs=0&req0___data__="+url.QueryEscape(target)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer post.Body.Close()
+	opened, err := io.ReadAll(post.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, session, ok := strings.Cut(string(opened), `["c","`)
+	if !ok {
+		t.Fatalf("opening a browser's channel: %s", opened)
+	}
+	session, _, _ = strings.Cut(session, `"`)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, channel+"&RID=rpc&AID=0&CI=0&TYPE=xmlhttp&SID="+url.QueryEscape(session), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	var got []byte
+	part := make([]byte, 4096)
+	for !bytes.Contains(got, []byte(`"cause":`)) || !bytes.Contains(got, []byte("}}]]")) {
+		n, err := res.Body.Read(part)
+		got = append(got, part[:n]...)
+		if err != nil {
+			t.Fatalf("browser's listener: %v after %s", err, got)
+		}
+	}
+	if !bytes.Contains(got, []byte(`"cause":{"code":9,"message":"The query requires an index.`)) {
+		t.Fatalf("browser's listener without index: %s", got)
+	}
 }
