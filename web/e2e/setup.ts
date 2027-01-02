@@ -10,9 +10,11 @@ import { join, resolve } from "node:path";
 const repo = resolve(import.meta.dirname, "../..");
 
 /** Ports for a run: gcp-local's from `base` up, aws-local's 800 above,
- *  github-local's 900 above. */
+ *  github-local's 900 above. They stay below 32768, where Linux starts taking
+ *  ports for outgoing connections (macOS starts at 49152): one of those could
+ *  hold a port a server here is about to listen on. The Go tests start at 20000. */
 export function ports() {
-  const base = Number(process.env.E2E_PORT_BASE ?? (40000 + 1000 * Number(process.env.TEST_PORT_OFFSET ?? 0)));
+  const base = Number(process.env.E2E_PORT_BASE ?? (12000 + 1000 * Number(process.env.TEST_PORT_OFFSET ?? 0)));
   return { gcp: base, aws: base + 800, extra: base + 850, github: base + 900 };
 }
 

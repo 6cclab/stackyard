@@ -4,7 +4,7 @@
 // cancel a run, run a matrix, and find the runs again after a restart. The rules (statuses, inputs, what can't run) are unit tests in
 // src/lib/github.test.ts and pkg/github/actions.
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, openSync, writeFileSync } from "node:fs";
+import { mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { envFor, ports } from "./setup";
@@ -73,11 +73,18 @@ test("runs a workflow from the console and follows it", async ({ page }) => {
     GITHUB_LOCAL_HOME: join(e2e, "home", `github-${test.info().repeatEachIndex}`),
   };
   const bin = join(e2e, "github-local");
-  const log = openSync(join(e2e, `github-${test.info().repeatEachIndex}.log`), "a");
+  const logFile = join(e2e, `github-${test.info().repeatEachIndex}.log`);
+  const log = openSync(logFile, "a");
   const base = `http://localhost:${env.GITHUB_LOCAL_PORT}/_github-local`;
   const start = async () => {
-    spawn(bin, ["start"], { env, stdio: ["ignore", log, log], detached: true }).unref();
-    await expect.poll(async () => (await fetch(base + "/health").catch(() => ({ ok: false }))).ok, { message: "github-local starts" }).toBe(true);
+    const server = spawn(bin, ["start"], { env, stdio: ["ignore", log, log], detached: true });
+    server.unref();
+    const state = async () => {
+      if (server.exitCode !== null) return `exited with ${server.exitCode}: ${readFileSync(logFile, "utf8")}`;
+      return (await fetch(base + "/health").catch(() => null))?.ok ? "running" : "starting";
+    };
+    await expect.poll(state, { message: "github-local starts" }).not.toBe("starting");
+    expect(await state()).toBe("running");
   };
   await start();
   try {
