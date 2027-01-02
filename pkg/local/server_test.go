@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 )
 
 const testHealth = "/_test/health"
@@ -158,9 +159,16 @@ func TestListenForContainers(t *testing.T) {
 	done := make(chan error, 1)
 	go func() { done <- sm.Serve(ctx) }()
 	_, port, _ := net.SplitHostPort(sm.Addr("storage"))
+	client := &http.Client{Timeout: 30 * time.Second} // backstop: a listener nobody serves accepts and never answers
 	second := "http://" + net.JoinHostPort("::1", port)
 	for _, url := range []string{"http://127.0.0.1:" + port, second} {
-		if got := get(t, url+"/x"); got != "storage /x" {
+		res, err := client.Get(url + "/x")
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		if string(got) != "storage /x" {
 			t.Errorf("%s: %q", url, got)
 		}
 	}
@@ -168,7 +176,7 @@ func TestListenForContainers(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatalf("Serve: %v", err)
 	}
-	if _, err := http.Get(second + testHealth); err == nil {
+	if _, err := client.Get(second + testHealth); err == nil {
 		t.Error("still answering containers after shutdown")
 	}
 }
